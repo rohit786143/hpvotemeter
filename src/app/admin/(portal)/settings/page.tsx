@@ -1,0 +1,302 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Save, ShieldCheck, Loader2, CheckCircle2 } from "lucide-react";
+
+export default function AdminSettingsPage() {
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [website, setWebsite] = useState({
+    siteName: "VOTE METER",
+    tagline: "जनता का मूड, जनता की आवाज़!",
+    contactEmail: "contact@votemeter.in",
+    contactPhone: "",
+    contactAddress: "Shimla, Himachal Pradesh, India",
+    disclaimerHi: "",
+    disclaimerEn: "",
+    announcementBanner: "",
+    maintenanceMode: false,
+  });
+  const [poll, setPoll] = useState({
+    defaultPollDurationDays: 180,
+    maxVotesPerIpPerHour: 60,
+    maxSuggestionsPerDay: 10,
+    enableCaptcha: false,
+    requireConsent: true,
+  });
+
+  // 2FA state
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [totpCode, setTotpCode] = useState("");
+  const [totpMsg, setTotpMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    Promise.all([
+      fetch("/api/admin/settings").then((r) => r.json()),
+      fetch("/api/admin/auth/me").then((r) => r.json()),
+    ]).then(([sData, meData]) => {
+      if (sData.website) {
+        setWebsite({
+          ...sData.website,
+          contactPhone: sData.website.contactPhone ?? "",
+          announcementBanner: sData.website.announcementBanner ?? "",
+        });
+      }
+      if (sData.poll) setPoll(sData.poll);
+      if (meData.user) setTwoFactorEnabled(Boolean(meData.user.twoFactorEnabled));
+      setLoading(false);
+    });
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setSavedMsg(null);
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        website: {
+          ...website,
+          contactPhone: website.contactPhone || null,
+          announcementBanner: website.announcementBanner || null,
+        },
+        poll: {
+          defaultPollDurationDays: Number(poll.defaultPollDurationDays),
+          maxVotesPerIpPerHour: Number(poll.maxVotesPerIpPerHour),
+          maxSuggestionsPerDay: Number(poll.maxSuggestionsPerDay),
+          enableCaptcha: poll.enableCaptcha,
+          requireConsent: poll.requireConsent,
+        },
+      }),
+    });
+    setSaving(false);
+    if (res.ok) setSavedMsg("Settings updated successfully.");
+  }
+
+  async function start2FA() {
+    const res = await fetch("/api/admin/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "setup_2fa" }),
+    });
+    const data = await res.json();
+    if (res.ok) setTotpSetup(data);
+  }
+
+  async function confirm2FA() {
+    if (!totpSetup) return;
+    const res = await fetch("/api/admin/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "enable_2fa", secret: totpSetup.secret, code: totpCode }),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      setTwoFactorEnabled(true);
+      setTotpSetup(null);
+      setTotpCode("");
+      setTotpMsg("Two-Factor Authentication enabled!");
+    } else {
+      setTotpMsg(data.error || "Invalid code");
+    }
+  }
+
+  async function disable2FA() {
+    await fetch("/api/admin/auth/me", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "disable_2fa" }),
+    });
+    setTwoFactorEnabled(false);
+    setTotpMsg("Two-Factor Authentication disabled.");
+  }
+
+  if (loading) return <div className="py-10 text-center text-sm text-slate-400">Loading settings...</div>;
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      <div>
+        <h1 className="text-2xl font-extrabold text-[#0B1B3B]">Website & Poll Settings</h1>
+        <p className="text-sm text-slate-500">Configure site details, disclaimers, rate limits, CAPTCHA, and 2FA security.</p>
+      </div>
+
+      {savedMsg && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-bold text-emerald-800">
+          <CheckCircle2 className="h-4 w-4" />
+          {savedMsg}
+        </div>
+      )}
+
+      <form onSubmit={handleSave} className="space-y-6">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-xs">
+          <h2 className="text-base font-extrabold text-[#0B1B3B]">Website Information</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label className="font-bold text-slate-700">Site Name</label>
+              <input
+                value={website.siteName}
+                onChange={(e) => setWebsite({ ...website, siteName: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700">Tagline</label>
+              <input
+                value={website.tagline}
+                onChange={(e) => setWebsite({ ...website, tagline: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700">Contact Email</label>
+              <input
+                type="email"
+                value={website.contactEmail}
+                onChange={(e) => setWebsite({ ...website, contactEmail: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700">Contact Address</label>
+              <input
+                value={website.contactAddress}
+                onChange={(e) => setWebsite({ ...website, contactAddress: e.target.value })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="font-bold text-slate-700">Legal Disclaimer (Hindi)</label>
+            <textarea
+              rows={2}
+              value={website.disclaimerHi}
+              onChange={(e) => setWebsite({ ...website, disclaimerHi: e.target.value })}
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-xs">
+          <h2 className="text-base font-extrabold text-[#0B1B3B]">Poll Security & Rate Limits</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <label className="font-bold text-slate-700">Max Votes / IP / Hour</label>
+              <input
+                type="number"
+                value={poll.maxVotesPerIpPerHour}
+                onChange={(e) => setPoll({ ...poll, maxVotesPerIpPerHour: Number(e.target.value) })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700">Max Suggestions / IP / Day</label>
+              <input
+                type="number"
+                value={poll.maxSuggestionsPerDay}
+                onChange={(e) => setPoll({ ...poll, maxSuggestionsPerDay: Number(e.target.value) })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+            <div>
+              <label className="font-bold text-slate-700">Default Poll Duration (Days)</label>
+              <input
+                type="number"
+                value={poll.defaultPollDurationDays}
+                onChange={(e) => setPoll({ ...poll, defaultPollDurationDays: Number(e.target.value) })}
+                className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+              />
+            </div>
+          </div>
+          <label className="flex items-center gap-2 font-bold text-slate-700">
+            <input
+              type="checkbox"
+              checked={poll.enableCaptcha}
+              onChange={(e) => setPoll({ ...poll, enableCaptcha: e.target.checked })}
+            />
+            Require Cloudflare Turnstile CAPTCHA on votes & suggestions (requires TURNSTILE_SECRET_KEY)
+          </label>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0B1B3B] px-6 py-3 text-xs font-bold text-white hover:bg-blue-700"
+        >
+          {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+          Save Settings
+        </button>
+      </form>
+
+      {/* Admin 2FA Section */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-5 w-5 text-blue-600" />
+            <h2 className="text-base font-extrabold text-[#0B1B3B]">
+              Two-Factor Authentication (TOTP 2FA)
+            </h2>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-bold ${
+              twoFactorEnabled ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"
+            }`}
+          >
+            {twoFactorEnabled ? "Enabled" : "Not Enabled"}
+          </span>
+        </div>
+
+        {totpMsg && <p className="text-xs font-bold text-blue-700">{totpMsg}</p>}
+
+        {!twoFactorEnabled && !totpSetup && (
+          <button
+            type="button"
+            onClick={start2FA}
+            className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2 text-xs font-bold text-blue-700 hover:bg-blue-100"
+          >
+            Setup Authenticator App (2FA)
+          </button>
+        )}
+
+        {totpSetup && (
+          <div className="space-y-3 rounded-xl bg-slate-50 p-4 text-xs">
+            <p className="font-bold text-slate-800">
+              Add this secret to Google Authenticator / Authy:
+            </p>
+            <code className="block rounded-lg bg-white p-2.5 font-mono text-sm font-bold text-[#0B1B3B] border border-slate-200">
+              {totpSetup.secret}
+            </code>
+            <div className="flex gap-2">
+              <input
+                value={totpCode}
+                onChange={(e) => setTotpCode(e.target.value)}
+                placeholder="Enter 6-digit code"
+                maxLength={6}
+                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                onClick={confirm2FA}
+                className="rounded-xl bg-emerald-600 px-4 py-2 font-bold text-white hover:bg-emerald-700"
+              >
+                Verify & Enable
+              </button>
+            </div>
+          </div>
+        )}
+
+        {twoFactorEnabled && (
+          <button
+            type="button"
+            onClick={disable2FA}
+            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+          >
+            Disable 2FA
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

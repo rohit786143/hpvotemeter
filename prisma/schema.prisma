@@ -1,0 +1,420 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ReservationCategory {
+  GEN
+  SC
+  ST
+}
+
+enum CandidateStatus {
+  PUBLICLY_SUGGESTED
+  ADMIN_APPROVED
+  VOTE_METER_LISTED
+  OFFICIALLY_ANNOUNCED
+}
+
+enum PollStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  CLOSED
+}
+
+enum VoteRecordStatus {
+  VALID
+  DUPLICATE_REJECTED
+  SUSPICIOUS
+}
+
+enum SuggestionStatus {
+  PENDING
+  VERIFICATION_REQUESTED
+  APPROVED
+  REJECTED
+  MERGED
+  ALREADY_LISTED
+}
+
+model AdminRole {
+  id          String      @id @default(cuid())
+  code        String      @unique // SUPER_ADMIN, POLL_MANAGER, CANDIDATE_MANAGER, REPORTS_VIEWER
+  name        String
+  description String?
+  permissions Json        @default("[]")
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  users       AdminUser[]
+}
+
+model AdminUser {
+  id               String             @id @default(cuid())
+  email            String             @unique
+  name             String
+  passwordHash     String
+  roleId           String
+  role             AdminRole          @relation(fields: [roleId], references: [id])
+  isActive         Boolean            @default(true)
+  twoFactorEnabled Boolean            @default(false)
+  twoFactorSecret  String?
+  lastLoginAt      DateTime?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  createdPolls     Poll[]             @relation("PollCreatedBy")
+  activityLogs     AdminActivityLog[]
+
+  @@index([roleId])
+}
+
+model Constituency {
+  id                   String                @id @default(cuid())
+  number               Int                   @unique
+  name                 String
+  nameHi               String
+  district             String
+  districtHi           String
+  slug                 String                @unique
+  category             ReservationCategory   @default(GEN)
+  description          String?
+  descriptionHi        String?
+  isActive             Boolean               @default(true)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  candidates           Candidate[]
+  polls                Poll[]
+  votes                Vote[]
+  deviceVotingRecords  DeviceVotingRecord[]
+  candidateSuggestions CandidateSuggestion[]
+  statePollVotes       StatePollVote[]
+  panchayats           Panchayat[]
+
+  @@index([district])
+  @@index([number])
+}
+
+model PoliticalParty {
+  id         String      @id @default(cuid())
+  name       String      @unique
+  nameHi     String
+  shortCode  String      @unique
+  colorHex   String      @default("#1E40AF")
+  symbolUrl  String?
+  isActive   Boolean     @default(true)
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+  candidates Candidate[]
+}
+
+model Candidate {
+  id                  String                @id @default(cuid())
+  slug                String                @unique
+  fullName            String
+  fullNameHi          String?
+  constituencyId      String
+  constituency        Constituency          @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  partyId             String?
+  party               PoliticalParty?       @relation(fields: [partyId], references: [id], onDelete: SetNull)
+  customPartyName     String?
+  photoUrl            String?
+  thumbnailUrl        String?
+  shortBio            String?
+  detailedBio         String?
+  education           String?
+  profession          String?
+  previousPositions   String?
+  facebookUrl         String?
+  instagramUrl        String?
+  twitterUrl          String?
+  isPremium           Boolean               @default(false)
+  loginEmail          String?               @unique
+  passwordHash        String?
+  lastLoginAt         DateTime?
+  status              CandidateStatus       @default(VOTE_METER_LISTED)
+  isVerified          Boolean               @default(false)
+  isPublished         Boolean               @default(true)
+  isArchived          Boolean               @default(false)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  pollCandidates      PollCandidate[]
+  votes               Vote[]
+  deviceVotingRecords DeviceVotingRecord[]
+  approvedSuggestions CandidateSuggestion[] @relation("ApprovedSuggestionCandidate")
+  questions           CandidateQuestion[]
+
+  @@index([constituencyId])
+  @@index([partyId])
+  @@index([isPublished, isArchived])
+}
+
+model Poll {
+  id                  String               @id @default(cuid())
+  constituencyId      String
+  constituency        Constituency         @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  title               String
+  titleHi             String
+  description         String?
+  startTime           DateTime
+  endTime             DateTime
+  status              PollStatus           @default(ACTIVE)
+  isDemo              Boolean              @default(false)
+  votingRules         Json                 @default("{}")
+  createdById         String?
+  createdBy           AdminUser?           @relation("PollCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  pollCandidates      PollCandidate[]
+  votes               Vote[]
+  deviceVotingRecords DeviceVotingRecord[]
+
+  @@index([constituencyId, status])
+  @@index([status, isDemo])
+}
+
+model PollCandidate {
+  id          String    @id @default(cuid())
+  pollId      String
+  poll        Poll      @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  candidateId String
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  displayOrder Int      @default(0)
+  createdAt   DateTime  @default(now())
+
+  @@unique([pollId, candidateId])
+  @@index([pollId])
+}
+
+model Vote {
+  id             String       @id @default(cuid())
+  pollId         String
+  poll           Poll         @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  constituencyId String
+  constituency   Constituency @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  candidateId    String
+  candidate      Candidate    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  panchayatId    String?
+  panchayat      Panchayat?   @relation(fields: [panchayatId], references: [id], onDelete: SetNull)
+  deviceIdHash   String
+  isDemo         Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  @@unique([pollId, deviceIdHash])
+  @@index([pollId, candidateId])
+  @@index([pollId, candidateId, panchayatId])
+  @@index([constituencyId, isDemo])
+  @@index([deviceIdHash])
+  @@index([createdAt])
+}
+
+model DeviceVotingRecord {
+  id                String           @id @default(cuid())
+  maskedDeviceId    String
+  deviceIdHash      String
+  pollId            String
+  poll              Poll             @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  constituencyId    String
+  constituency      Constituency     @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  candidateId       String
+  candidate         Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  status            VoteRecordStatus @default(VALID)
+  duplicateAttempts Int              @default(0)
+  isDemo            Boolean          @default(false)
+  votedAt           DateTime         @default(now())
+  lastAttemptAt     DateTime         @default(now())
+
+  @@unique([pollId, deviceIdHash])
+  @@index([deviceIdHash])
+  @@index([constituencyId])
+  @@index([candidateId])
+  @@index([status])
+  @@index([votedAt])
+}
+
+model CandidateSuggestion {
+  id                  String              @id @default(cuid())
+  constituencyId      String
+  constituency        Constituency        @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  normalizedName      String
+  displayName         String
+  partyName           String?
+  uniqueRequestCount  Int                 @default(0)
+  status              SuggestionStatus    @default(PENDING)
+  adminNotes          String?
+  mergedIntoId        String?
+  approvedCandidateId String?
+  approvedCandidate   Candidate?          @relation("ApprovedSuggestionCandidate", fields: [approvedCandidateId], references: [id], onDelete: SetNull)
+  firstSuggestedAt    DateTime            @default(now())
+  latestSuggestedAt   DateTime            @default(now())
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  requests            SuggestionRequest[]
+
+  @@unique([constituencyId, normalizedName])
+  @@index([constituencyId, status])
+  @@index([uniqueRequestCount])
+  @@index([status])
+}
+
+model SuggestionRequest {
+  id                  String              @id @default(cuid())
+  suggestionId        String
+  suggestion          CandidateSuggestion @relation(fields: [suggestionId], references: [id], onDelete: Cascade)
+  requesterDeviceHash String
+  requesterMobileHash String?
+  requesterName       String?
+  partyName           String?
+  reason              String?
+  consentGiven        Boolean             @default(false)
+  isValidUnique       Boolean             @default(true)
+  createdAt           DateTime            @default(now())
+
+  @@unique([suggestionId, requesterDeviceHash])
+  @@index([suggestionId])
+  @@index([requesterMobileHash])
+  @@index([createdAt])
+}
+
+model PollSettings {
+  id                    String   @id @default("default")
+  defaultPollDurationDays Int    @default(180)
+  maxVotesPerIpPerHour  Int      @default(60)
+  maxSuggestionsPerDay  Int      @default(10)
+  enableCaptcha         Boolean  @default(false)
+  requireConsent        Boolean  @default(true)
+  displayTimezone       String   @default("Asia/Kolkata")
+  updatedAt             DateTime @updatedAt
+}
+
+model WebsiteSettings {
+  id                 String   @id @default("default")
+  siteName           String   @default("VOTE METER")
+  tagline            String   @default("जनता का मूड, जनता की आवाज़!")
+  contactEmail       String   @default("contact@votemeter.in")
+  contactPhone       String?
+  contactAddress     String   @default("Shimla, Himachal Pradesh, India")
+  disclaimerHi       String   @default("Vote Meter पर दिखाए गए आंकड़े वेबसाइट पर प्राप्त वैध ऑनलाइन प्रतिक्रियाओं पर आधारित हैं। ये निर्वाचन आयोग के आधिकारिक आंकड़े नहीं हैं और इन्हें चुनाव परिणाम की भविष्यवाणी या सभी मतदाताओं की राय का प्रतिनिधि नहीं माना जाना चाहिए।")
+  disclaimerEn       String   @default("Statistics shown on Vote Meter are based on valid online responses received on this website. These are not official Election Commission figures and should not be considered an election prediction or representative survey of all voters.")
+  announcementBanner String?
+  maintenanceMode    Boolean  @default(false)
+  updatedAt          DateTime @updatedAt
+}
+
+model AdminActivityLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  action      String
+  entityType  String
+  entityId    String?
+  details     Json?
+  ipAddress   String?
+  createdAt   DateTime   @default(now())
+
+  @@index([adminUserId])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model StatePoll {
+  id            String            @id @default(cuid())
+  slug          String            @unique // e.g., "cm-choice-2027", "govt-2027"
+  title         String
+  titleHi       String
+  descriptionHi String?
+  status        PollStatus        @default(ACTIVE)
+  displayOrder  Int               @default(0)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  options       StatePollOption[]
+  votes         StatePollVote[]
+}
+
+model StatePollOption {
+  id           String          @id @default(cuid())
+  statePollId  String
+  statePoll    StatePoll       @relation(fields: [statePollId], references: [id], onDelete: Cascade)
+  label        String
+  labelHi      String
+  partyTag     String?
+  photoUrl     String?
+  colorHex     String          @default("#2563EB")
+  displayOrder Int             @default(0)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+  votes        StatePollVote[]
+
+  @@index([statePollId, isActive])
+}
+
+model StatePollVote {
+  id             String          @id @default(cuid())
+  statePollId    String
+  statePoll      StatePoll       @relation(fields: [statePollId], references: [id], onDelete: Cascade)
+  optionId       String
+  option         StatePollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+  constituencyId String?
+  constituency   Constituency?   @relation(fields: [constituencyId], references: [id], onDelete: SetNull)
+  deviceIdHash   String
+  createdAt      DateTime        @default(now())
+
+  @@unique([statePollId, deviceIdHash])
+  @@index([statePollId, optionId])
+  @@index([constituencyId])
+}
+
+enum QuestionStatus {
+  PENDING
+  ANSWERED
+  HIDDEN
+}
+
+model CandidateQuestion {
+  id              String         @id @default(cuid())
+  candidateId     String
+  candidate       Candidate      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  askerName       String?
+  askerDeviceHash String
+  questionText    String
+  answerText      String?
+  status          QuestionStatus @default(PENDING)
+  createdAt       DateTime       @default(now())
+  answeredAt      DateTime?
+
+  @@index([candidateId, status])
+  @@index([askerDeviceHash])
+  @@index([createdAt])
+}
+
+model DeviceNotification {
+  id           String   @id @default(cuid())
+  deviceIdHash String
+  type         String   // VOTE_CONFIRMED, QUESTION_ANSWERED, GENERAL
+  title        String
+  message      String
+  linkUrl      String?
+  isRead       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@index([deviceIdHash, isRead])
+  @@index([createdAt])
+}
+
+model Panchayat {
+  id             String       @id @default(cuid())
+  constituencyId String
+  constituency   Constituency @relation(fields: [constituencyId], references: [id], onDelete: Cascade)
+  name           String
+  nameHi         String?
+  isActive       Boolean      @default(true)
+  createdAt      DateTime     @default(now())
+  votes          Vote[]
+
+  @@unique([constituencyId, name])
+  @@index([constituencyId, isActive])
+}
