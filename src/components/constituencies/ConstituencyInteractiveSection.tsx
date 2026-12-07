@@ -23,6 +23,7 @@ import {
 import { PartySymbolIcon } from "@/components/brand/PartySymbolIcon";
 import { PollResultsCharts } from "./PollResultsCharts";
 import { SuggestCandidateModal } from "./SuggestCandidateModal";
+import { ShareVoteStatusCard } from "./ShareVoteStatusCard";
 
 let sharedAudioCtx: AudioContext | null = null;
 
@@ -200,6 +201,7 @@ export function ConstituencyInteractiveSection({
     null
   );
   const [suggestOpen, setSuggestOpen] = useState(false);
+  const [showPostVoteShare, setShowPostVoteShare] = useState(false);
 
   const isPollActive =
     poll !== null &&
@@ -264,6 +266,7 @@ export function ConstituencyInteractiveSection({
         setConfirmCandidate(null);
         setSelectedPanchayatId("");
         setPanchayatSearch("");
+        setShowPostVoteShare(true);
         // Activate voter notifications on vote & refresh notification bell + bottom TV scoreboard
         if (
           typeof window !== "undefined" &&
@@ -671,6 +674,14 @@ export function ConstituencyInteractiveSection({
         )}
       </section>
 
+      {/* Viral Landscape Vote Status Share Card (Directly Below EVM) */}
+      <ShareVoteStatusCard
+        constituency={constituency}
+        candidates={candidates}
+        totalVotes={totalVotes}
+        variant="inline"
+      />
+
       {/* Request to Add a New Candidate Section */}
       <section className="rounded-3xl border border-blue-200/80 bg-gradient-to-br from-[#0B1B3B] via-[#10285A] to-[#1D4ED8] p-6 text-white shadow-lg sm:p-8">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
@@ -804,6 +815,25 @@ export function ConstituencyInteractiveSection({
                 हाँ, वोट दर्ज करें
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Post-Vote Celebratory Share Popup (Shows Only Live Constituency Status, Never Voter's Choice) */}
+      {showPostVoteShare && (
+        <div
+          className="fixed inset-0 z-[85] flex items-start justify-center bg-slate-950/70 px-3 pt-4 pb-20 backdrop-blur-sm sm:items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="max-h-[86vh] w-full max-w-2xl overflow-y-auto rounded-3xl">
+            <ShareVoteStatusCard
+              constituency={constituency}
+              candidates={candidates}
+              totalVotes={totalVotes}
+              variant="post-vote"
+              onClose={() => setShowPostVoteShare(false)}
+            />
           </div>
         </div>
       )}
