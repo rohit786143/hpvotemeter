@@ -409,24 +409,24 @@ export function ConstituencyInteractiveSection({
 
               return (
                 <div className="grid grid-cols-12 items-stretch gap-0">
-                  {/* LEFT SIDE (Cols 1-8): Recessed Clear Acrylic Glass Window over Printed White Ballot Paper */}
-                  <div className="col-span-8 overflow-hidden rounded-l-xl border-4 border-r-2 border-[#7E8B9B] bg-white shadow-[inset_0_3px_10px_rgba(0,0,0,0.22)] sm:col-span-8">
+                  {/* LEFT SIDE (Cols 1-9 on mobile, 1-8 on desktop): Recessed Clear Acrylic Glass Window over Printed White Ballot Paper */}
+                  <div className="col-span-9 overflow-hidden rounded-l-xl border-[3px] border-r-2 border-[#7E8B9B] bg-white shadow-[inset_0_3px_10px_rgba(0,0,0,0.22)] sm:col-span-8 sm:border-4">
                     <div className="divide-y-[2.5px] divide-black">
                       {evmSlots.map((c, index) => {
                         if (!c) {
                           return (
                             <div
                               key={`empty-ballot-${index}`}
-                              className="grid h-[94px] grid-cols-12 items-stretch bg-[#FFFEF9] sm:h-[104px]"
+                              className="grid h-[86px] grid-cols-12 items-stretch bg-[#FFFEF9] sm:h-[104px]"
                             >
                               {/* Ballot Col 1: Serial Number */}
-                              <div className="col-span-2 flex items-center justify-center border-r-[2px] border-black px-1 text-lg font-black text-black sm:text-2xl">
+                              <div className="col-span-1 flex items-center justify-center border-r-[2px] border-black px-0.5 text-sm font-black text-black sm:col-span-2 sm:px-1 sm:text-2xl">
                                 {index + 1}
                               </div>
                               {/* Ballot Col 2: Blank Candidate Name & Photo Box */}
-                              <div className="col-span-7 border-r-[2px] border-black px-2 py-2 sm:px-3" />
+                              <div className="col-span-8 border-r-[2px] border-black px-1.5 py-1.5 sm:col-span-7 sm:px-3 sm:py-2" />
                               {/* Ballot Col 3: Blank Election Symbol Box */}
-                              <div className="col-span-3 bg-white p-1.5" />
+                              <div className="col-span-3 bg-white p-1 sm:p-1.5" />
                             </div>
                           );
                         }
@@ -440,15 +440,15 @@ export function ConstituencyInteractiveSection({
                         return (
                           <div
                             key={c.id}
-                            className="grid h-[94px] grid-cols-12 items-stretch bg-[#FFFEF9] sm:h-[104px]"
+                            className="grid min-h-[86px] grid-cols-12 items-stretch bg-[#FFFEF9] sm:h-[104px]"
                           >
                             {/* Ballot Col 1: Serial Number */}
-                            <div className="col-span-2 flex items-center justify-center border-r-[2px] border-black px-0.5 text-base font-black text-black sm:px-1 sm:text-2xl">
+                            <div className="col-span-1 flex items-center justify-center border-r-[2px] border-black px-0.5 text-sm font-black text-black sm:col-span-2 sm:px-1 sm:text-2xl">
                               {index + 1}
                             </div>
 
-                            {/* Ballot Col 2: Social Links Above Name + Candidate Name + Profile/Q&A Button + Circular Photo */}
-                            <div className="col-span-7 flex items-center justify-between gap-1.5 border-r-[2px] border-black px-1.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5">
+                            {/* Ballot Col 2: Social Links Above Name + Full Candidate Name + Profile/Q&A Button + Circular Photo */}
+                            <div className="col-span-8 flex items-center justify-between gap-1.5 border-r-[2px] border-black px-1.5 py-1.5 sm:col-span-7 sm:gap-2 sm:px-3 sm:py-1.5">
                               <div className="min-w-0 flex-1">
                                 {/* Social Media Icons + Names ABOVE Candidate Name */}
                                 {hasSocials && (
@@ -458,7 +458,7 @@ export function ConstituencyInteractiveSection({
                                         href={c.facebookUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[8px] font-extrabold text-[#1877F2] transition hover:bg-[#1877F2] hover:text-white sm:text-[9px]"
+                                        className="inline-flex items-center gap-0.5 rounded border border-blue-200 bg-blue-50 px-1 py-0.5 text-[8px] font-extrabold text-[#1877F2] transition hover:bg-[#1877F2] hover:text-white sm:gap-1 sm:px-1.5 sm:text-[9px]"
                                       >
                                         <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                                           <path d="M22 12c0-5.523-4.477-10-10-10S2 6.477 2 12c0 4.991 3.657 9.128 8.438 9.878v-6.987h-2.54V12h2.54V9.797c0-2.506 1.492-3.89 3.777-3.89 1.094 0 2.238.195 2.238.195v2.46h-1.26c-1.243 0-1.63.771-1.63 1.562V12h2.773l-.443 2.89h-2.33v6.988C18.343 21.128 22 16.991 22 12z" />
@@ -471,7 +471,7 @@ export function ConstituencyInteractiveSection({
                                         href={c.instagramUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 rounded border border-pink-200 bg-pink-50 px-1.5 py-0.5 text-[8px] font-extrabold text-pink-700 transition hover:bg-pink-600 hover:text-white sm:text-[9px]"
+                                        className="inline-flex items-center gap-0.5 rounded border border-pink-200 bg-pink-50 px-1 py-0.5 text-[8px] font-extrabold text-pink-700 transition hover:bg-pink-600 hover:text-white sm:gap-1 sm:px-1.5 sm:text-[9px]"
                                       >
                                         <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                                           <path d="M12 2.2c3.2 0 3.6 0 4.9.1 1.2.1 1.8.2 2.2.4.6.2 1 .5 1.4.9.4.4.7.8.9 1.4.2.4.4 1.1.4 2.2.1 1.3.1 1.6.1 4.8s0 3.6-.1 4.9c-.1 1.2-.2 1.8-.4 2.2-.2.6-.5 1-.9 1.4-.4.4-.8.7-1.4.9-.4.2-1.1.4-2.2.4-1.3.1-1.6.1-4.9.1s-3.6 0-4.9-.1c-1.2-.1-1.8-.2-2.2-.4-.6-.2-1-.5-1.4-.9-.4-.4-.7-.8-.9-1.4-.2-.4-.4-1.1-.4-2.2-.1-1.3-.1-1.6-.1-4.8s0-3.6.1-4.9c.1-1.2.2-1.8.4-2.2.2-.6.5-1 .9-1.4.4-.4.8-.7 1.4-.9.4-.2 1.1-.4 2.2-.4 1.3-.1 1.6-.1 4.9-.1M12 0C8.7 0 8.3 0 7.1.1 5.8.1 4.9.3 4.1.6c-.8.3-1.5.7-2.2 1.4C1.2 2.7.8 3.4.5 4.1.2 4.9 0 5.8 0 7.1.1 8.3 0 8.7 0 12s0 3.7.1 4.9c.1 1.3.2 2.2.6 2.9.3.8.7 1.5 1.4 2.2.7.7 1.3 1.1 2.1 1.4.8.3 1.6.5 2.9.6 1.2.1 1.6.1 4.9.1s3.7 0 4.9-.1c1.3-.1 2.2-.2 2.9-.6.8-.3 1.5-.7 2.2-1.4.7-.7 1.1-1.3 1.4-2.1.3-.8.5-1.6.6-2.9.1-1.2.1-1.6.1-4.9s0-3.7-.1-4.9c-.1-1.3-.2-2.2-.6-2.9-.3-.8-.7-1.5-1.4-2.2C21.3 1.2 20.6.8 19.9.5 19.1.2 18.2 0 16.9 0 15.7 0 15.3 0 12 0zm0 5.8c-3.4 0-6.2 2.8-6.2 6.2s2.8 6.2 6.2 6.2 6.2-2.8 6.2-6.2-2.8-6.2-6.2-6.2zm0 10.2c-2.2 0-4-1.8-4-4s1.8-4 4-4 4 1.8 4 4-1.8 4-4 4zm6.4-11.8c-.8 0-1.4.6-1.4 1.4s.6 1.4 1.4 1.4 1.4-.6 1.4-1.4-.6-1.4-1.4-1.4z" />
@@ -484,7 +484,7 @@ export function ConstituencyInteractiveSection({
                                         href={c.twitterUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[8px] font-extrabold text-slate-900 transition hover:bg-slate-900 hover:text-white sm:text-[9px]"
+                                        className="inline-flex items-center gap-0.5 rounded border border-slate-300 bg-slate-100 px-1 py-0.5 text-[8px] font-extrabold text-slate-900 transition hover:bg-slate-900 hover:text-white sm:gap-1 sm:px-1.5 sm:text-[9px]"
                                       >
                                         <svg className="h-2.5 w-2.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                                           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
@@ -495,11 +495,11 @@ export function ConstituencyInteractiveSection({
                                   </div>
                                 )}
 
-                                <p className="truncate text-xs font-black text-black sm:text-base leading-tight">
+                                <p className="line-clamp-2 break-words text-[12px] font-black leading-tight text-black sm:text-base">
                                   {c.fullNameHi || c.fullName}
                                 </p>
                                 {c.fullNameHi && !isNota && (
-                                  <p className="truncate text-[9px] font-bold text-slate-700 sm:text-xs leading-tight">
+                                  <p className="line-clamp-1 text-[9px] font-bold leading-tight text-slate-700 sm:text-xs">
                                     {c.fullName}
                                   </p>
                                 )}
@@ -509,7 +509,7 @@ export function ConstituencyInteractiveSection({
                                   <div className="mt-1">
                                     <Link
                                       href={`/candidate/${c.slug}`}
-                                      className="inline-flex items-center gap-1 rounded border border-amber-400 bg-amber-100 px-1.5 py-0.5 text-[8px] font-extrabold text-amber-950 transition hover:bg-amber-200 sm:px-2 sm:text-[10px]"
+                                      className="inline-flex items-center gap-0.5 rounded border border-amber-400 bg-amber-100 px-1 py-0.5 text-[8px] font-extrabold text-amber-950 transition hover:bg-amber-200 sm:gap-1 sm:px-2 sm:text-[10px]"
                                     >
                                       <Crown className="h-2.5 w-2.5 shrink-0 text-amber-700 sm:h-3 sm:w-3" />
                                       <span>प्रोफाइल देखें और सवाल पूछें ↗</span>
@@ -523,11 +523,11 @@ export function ConstituencyInteractiveSection({
                                 <img
                                   src={c.photoUrl}
                                   alt={c.fullName}
-                                  className="h-11 w-11 shrink-0 rounded-full border-2 border-slate-800 bg-white object-cover shadow-xs sm:h-14 sm:w-14"
+                                  className="h-9 w-9 shrink-0 rounded-full border-2 border-slate-800 bg-white object-cover shadow-xs sm:h-14 sm:w-14"
                                 />
                               ) : (
                                 <div
-                                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-slate-800 text-[10px] font-black text-white shadow-xs sm:h-14 sm:w-14 sm:text-xs"
+                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-slate-800 text-[9px] font-black text-white shadow-xs sm:h-14 sm:w-14 sm:text-xs"
                                   style={{ backgroundColor: c.partyColor }}
                                 >
                                   {isNota
@@ -543,26 +543,26 @@ export function ConstituencyInteractiveSection({
                             </div>
 
                             {/* Ballot Col 3: Election Symbol Box + Party Name Below Logo */}
-                            <div className="col-span-3 flex flex-col items-center justify-center gap-0.5 bg-white px-1 py-1 text-center">
+                            <div className="col-span-3 flex flex-col items-center justify-center gap-0.5 bg-white px-0.5 py-1 text-center sm:px-1">
                               {c.partySymbolUrl ? (
                                 <img
                                   src={c.partySymbolUrl}
                                   alt={c.partyShortCode}
-                                  className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"
+                                  className="h-9 w-9 shrink-0 object-contain sm:h-12 sm:w-12"
                                 />
                               ) : isNota ? (
-                                <div className="flex h-8 w-11 shrink-0 items-center justify-center rounded border-2 border-black bg-black text-[9px] font-black tracking-tighter text-white sm:h-10 sm:w-14 sm:text-[11px]">
+                                <div className="flex h-7 w-10 shrink-0 items-center justify-center rounded border-2 border-black bg-black text-[8px] font-black tracking-tighter text-white sm:h-10 sm:w-14 sm:text-[11px]">
                                   NOTA
                                 </div>
                               ) : (
                                 <div
-                                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm sm:h-11 sm:w-11"
+                                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-white shadow-sm sm:h-11 sm:w-11"
                                   style={{ backgroundColor: c.partyColor }}
                                 >
-                                  <PartySymbolIcon partyTag={c.partyShortCode} className="h-5 w-5 sm:h-7 sm:w-7" />
+                                  <PartySymbolIcon partyTag={c.partyShortCode} className="h-4 w-4 sm:h-7 sm:w-7" />
                                 </div>
                               )}
-                              <span className="line-clamp-2 max-w-full text-[8px] font-extrabold leading-tight text-slate-900 sm:text-[10px]">
+                              <span className="line-clamp-2 max-w-full text-[7.5px] font-extrabold leading-tight text-slate-900 sm:text-[10px]">
                                 {isNota ? "नोटा (NOTA)" : c.partyNameHi}
                               </span>
                             </div>
@@ -572,32 +572,32 @@ export function ConstituencyInteractiveSection({
                     </div>
                   </div>
 
-                  {/* RIGHT SIDE (Cols 9-12): Physical Molded Plastic Button Panel (Arrow + Red LED + Blank Dark Blue 3D Capsule Button) */}
-                  <div className="col-span-4 flex flex-col justify-between divide-y-[2.5px] divide-[#9BA7B6] rounded-r-xl border-4 border-l-2 border-[#7E8B9B] bg-gradient-to-r from-[#C5CED8] via-[#D2DAE2] to-[#C2CBD6] shadow-[inset_0_2px_4px_rgba(255,255,255,0.7)] sm:col-span-4">
+                  {/* RIGHT SIDE (Cols 10-12 on mobile, 9-12 on desktop): Physical Molded Plastic Button Panel */}
+                  <div className="col-span-3 flex flex-col justify-between divide-y-[2.5px] divide-[#9BA7B6] rounded-r-xl border-[3px] border-l-2 border-[#7E8B9B] bg-gradient-to-r from-[#C5CED8] via-[#D2DAE2] to-[#C2CBD6] shadow-[inset_0_2px_4px_rgba(255,255,255,0.7)] sm:col-span-4 sm:border-4">
                     {evmSlots.map((c, index) => {
                       if (!c) {
                         return (
                           <div
                             key={`empty-btn-${index}`}
-                            className="flex h-[94px] items-center justify-around gap-1.5 px-2 py-2 sm:h-[104px] sm:px-3.5"
+                            className="flex h-[86px] items-center justify-around gap-1 px-1 py-1.5 sm:h-[104px] sm:gap-1.5 sm:px-3.5 sm:py-2"
                           >
                             {/* Molded Left-Pointing Arrow + Unlit Red LED Lamp */}
-                            <div className="flex items-center gap-1">
-                              <span className="text-xs font-black text-slate-500 sm:text-sm">
+                            <div className="flex items-center gap-0.5 sm:gap-1">
+                              <span className="text-[10px] font-black text-slate-500 sm:text-sm">
                                 ◄
                               </span>
-                              <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-slate-700 bg-[#2A0A0E] shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] sm:h-7 sm:w-7">
-                                <span className="h-3.5 w-3.5 rounded-full bg-[#4A1217] sm:h-4 sm:w-4" />
+                              <div className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-700 bg-[#2A0A0E] shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] sm:h-7 sm:w-7 sm:border-2">
+                                <span className="h-2.5 w-2.5 rounded-full bg-[#4A1217] sm:h-4 sm:w-4" />
                               </div>
                             </div>
 
                             {/* Recessed Plastic Socket + Inactive/Masked Dark-Blue 3D EVM Capsule Push-Button */}
-                            <div className="flex flex-1 items-center justify-center rounded-full border-2 border-[#8D99A8] bg-[#A7B2C0] p-1 shadow-[inset_0_3px_6px_rgba(0,0,0,0.45)] sm:p-1.5">
+                            <div className="flex flex-1 items-center justify-center rounded-full border border-[#8D99A8] bg-[#A7B2C0] p-0.5 shadow-[inset_0_2px_4px_rgba(0,0,0,0.45)] sm:border-2 sm:p-1.5">
                               <button
                                 type="button"
                                 disabled
                                 aria-label={`Empty EVM Slot ${index + 1}`}
-                                className="h-8 w-full max-w-[96px] cursor-not-allowed rounded-full border-t border-b-4 border-t-blue-400/40 border-b-[#06112B] bg-gradient-to-b from-[#1D4ED8]/80 via-[#13327B]/80 to-[#0A1D4E]/85 opacity-80 shadow-[0_3px_5px_rgba(0,0,0,0.4),inset_0_2px_3px_rgba(255,255,255,0.3)] sm:h-10 sm:max-w-[118px]"
+                                className="h-6 w-full max-w-[52px] cursor-not-allowed rounded-full border-t border-b-[3px] border-t-blue-400/40 border-b-[#06112B] bg-gradient-to-b from-[#1D4ED8]/80 via-[#13327B]/80 to-[#0A1D4E]/85 opacity-80 shadow-[0_2px_4px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.3)] sm:h-10 sm:max-w-[118px] sm:border-b-4"
                               />
                             </div>
                           </div>
@@ -611,24 +611,24 @@ export function ConstituencyInteractiveSection({
                       return (
                         <div
                           key={`btn-${c.id}`}
-                          className="flex h-[94px] items-center justify-around gap-1.5 px-2 py-2 sm:h-[104px] sm:px-3.5"
+                          className="flex min-h-[86px] flex-1 items-center justify-around gap-1 px-1 py-1.5 sm:h-[104px] sm:gap-1.5 sm:px-3.5 sm:py-2"
                         >
                           {/* Molded Left-Pointing Arrow + Recessed Red LED Lamp */}
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-0.5 sm:gap-1">
                             <span
                               className={cn(
-                                "text-xs font-black transition-colors sm:text-sm",
+                                "text-[10px] font-black transition-colors sm:text-sm",
                                 redLightActive ? "text-red-600" : "text-slate-600"
                               )}
                             >
                               ◄
                             </span>
-                            <div className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-slate-700 bg-[#2A0A0E] shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] sm:h-7 sm:w-7">
+                            <div className="flex h-4 w-4 items-center justify-center rounded-full border border-slate-700 bg-[#2A0A0E] shadow-[inset_0_2px_4px_rgba(0,0,0,0.8)] sm:h-7 sm:w-7 sm:border-2">
                               <span
                                 className={cn(
-                                  "h-3.5 w-3.5 rounded-full transition-all duration-150 sm:h-4 sm:w-4",
+                                  "h-2.5 w-2.5 rounded-full transition-all duration-150 sm:h-4 sm:w-4",
                                   redLightActive
-                                    ? "bg-[#FF1E1E] shadow-[0_0_18px_6px_rgba(255,30,30,0.95)] scale-110"
+                                    ? "bg-[#FF1E1E] shadow-[0_0_14px_4px_rgba(255,30,30,0.95)] scale-110"
                                     : "bg-[#5C1219]"
                                 )}
                               />
@@ -636,7 +636,7 @@ export function ConstituencyInteractiveSection({
                           </div>
 
                           {/* Recessed Plastic Socket + Physical Blank Dark-Blue 3D EVM Capsule Push-Button */}
-                          <div className="flex flex-1 items-center justify-center rounded-full border-2 border-[#8D99A8] bg-[#A7B2C0] p-1 shadow-[inset_0_3px_6px_rgba(0,0,0,0.45)] sm:p-1.5">
+                          <div className="flex flex-1 items-center justify-center rounded-full border border-[#8D99A8] bg-[#A7B2C0] p-0.5 shadow-[inset_0_2px_4px_rgba(0,0,0,0.45)] sm:border-2 sm:p-1.5">
                             <button
                               type="button"
                               aria-label={`Vote for ${c.fullNameHi || c.fullName}`}
@@ -654,7 +654,7 @@ export function ConstituencyInteractiveSection({
                                 }
                                 setConfirmCandidate(c);
                               }}
-                              className="h-8 w-full max-w-[96px] rounded-full border-t border-b-4 border-t-blue-400/60 border-b-[#06112B] bg-gradient-to-b from-[#1D4ED8] via-[#13327B] to-[#0A1D4E] shadow-[0_4px_6px_rgba(0,0,0,0.5),inset_0_2px_3px_rgba(255,255,255,0.45)] transition-all duration-100 hover:from-[#2563EB] hover:via-[#173D94] hover:to-[#0D2563] active:translate-y-0.5 active:border-b-2 active:shadow-inner cursor-pointer sm:h-10 sm:max-w-[118px]"
+                              className="h-6 w-full max-w-[52px] rounded-full border-t border-b-[3px] border-t-blue-400/60 border-b-[#06112B] bg-gradient-to-b from-[#1D4ED8] via-[#13327B] to-[#0A1D4E] shadow-[0_3px_5px_rgba(0,0,0,0.5),inset_0_1px_2px_rgba(255,255,255,0.45)] transition-all duration-100 hover:from-[#2563EB] hover:via-[#173D94] hover:to-[#0D2563] active:translate-y-0.5 active:border-b-2 active:shadow-inner cursor-pointer sm:h-10 sm:max-w-[118px] sm:border-b-4"
                             />
                           </div>
                         </div>

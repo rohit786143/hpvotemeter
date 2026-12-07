@@ -229,7 +229,7 @@ export function LiveTvTicker() {
             return (
               <div
                 key={p.key}
-                className={`flex items-center justify-between gap-1 rounded-lg border px-1.5 py-1 shadow-inner sm:gap-2 sm:px-3 ${bgBorder}`}
+                className={`flex flex-col justify-between gap-1 rounded-lg border px-1.5 py-1 shadow-inner sm:flex-row sm:items-center sm:gap-2 sm:px-3 ${bgBorder}`}
               >
                 <div className="flex items-center gap-1 min-w-0 sm:gap-1.5">
                   {p.logoUrl ? (
@@ -247,27 +247,31 @@ export function LiveTvTicker() {
                     </span>
                   )}
                   <div className="min-w-0 leading-tight">
-                    <p className="truncate text-[10px] font-black tracking-tight text-white sm:text-xs">
+                    <p className="text-[10px] font-black tracking-tight text-white sm:text-xs">
                       {p.shortHi}
                     </p>
-                    <p className="truncate text-[8px] font-bold text-amber-300/95 sm:text-[10px]">
-                      {p.votes.toLocaleString("en-IN")}{" "}
-                      <span className="hidden xs:inline sm:inline">वोट</span> ({p.votePercentage}%)
+                    <p className="hidden truncate text-[10px] font-bold text-amber-300/95 sm:block">
+                      {p.votes.toLocaleString("en-IN")} वोट ({p.votePercentage}%)
                     </p>
                   </div>
                 </div>
 
-                {/* TV Scoreboard Seat Count Box */}
-                <div
-                  className="flex shrink-0 flex-col items-center justify-center rounded px-1 py-0.5 text-center leading-none shadow-xs sm:min-w-[34px] sm:px-2"
-                  style={{ backgroundColor: p.colorHex }}
-                >
-                  <span className="text-[11px] font-black text-white sm:text-sm">
-                    {p.leadingSeats}
+                {/* Mobile Compact Row: Votes + Seat Badge | Desktop: Seat Count Box */}
+                <div className="flex items-center justify-between gap-1 sm:block">
+                  <span className="text-[9px] font-bold text-amber-300 sm:hidden">
+                    {p.votes.toLocaleString("en-IN")} वोट
                   </span>
-                  <span className="text-[7px] font-bold uppercase text-white/95 sm:text-[8px]">
-                    सीट
-                  </span>
+                  <div
+                    className="flex shrink-0 items-center justify-center gap-0.5 rounded px-1.5 py-0.5 text-center leading-none shadow-xs sm:min-w-[34px] sm:flex-col sm:gap-0 sm:px-2"
+                    style={{ backgroundColor: p.colorHex }}
+                  >
+                    <span className="text-[10px] font-black text-white sm:text-sm">
+                      {p.leadingSeats}
+                    </span>
+                    <span className="text-[7px] font-bold uppercase text-white/95 sm:text-[8px]">
+                      सीट
+                    </span>
+                  </div>
                 </div>
               </div>
             );
