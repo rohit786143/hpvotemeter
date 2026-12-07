@@ -1,4 +1,4 @@
-import { ImageResponse } from "next/og";
+import { createCanvas, GlobalFonts, loadImage, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import { readFile } from "fs/promises";
 import path from "path";
 import { prisma } from "@/lib/prisma";
@@ -13,7 +13,20 @@ export const size = {
 
 export const contentType = "image/png";
 
-async function loadImageDataUri(urlPath?: string | null): Promise<string | null> {
+let fontRegistered = false;
+
+function ensureHindiFontRegistered() {
+  if (fontRegistered) return;
+  try {
+    const fontPath = path.join(process.cwd(), "public", "fonts", "NotoSansDevanagari-Bold.ttf");
+    GlobalFonts.registerFromPath(fontPath, "NotoDevanagari");
+    fontRegistered = true;
+  } catch (err) {
+    console.error("Failed to register NotoSansDevanagari-Bold.ttf:", err);
+  }
+}
+
+async function loadPosterImage(urlPath?: string | null): Promise<Image | null> {
   if (!urlPath) return null;
   try {
     let rel = urlPath;
@@ -23,10 +36,7 @@ async function loadImageDataUri(urlPath?: string | null): Promise<string | null>
     if (rel.startsWith("/uploads/") || rel.startsWith("/images/")) {
       const fullPath = path.join(process.cwd(), "public", rel.replace(/^\/+/, ""));
       const buf = await readFile(fullPath);
-      const ext = path.extname(fullPath).toLowerCase();
-      const mime =
-        ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
-      return `data:${mime};base64,${buf.toString("base64")}`;
+      return await loadImage(buf);
     }
 
     if (rel.startsWith("https://") || rel.startsWith("http://")) {
@@ -39,11 +49,11 @@ async function loadImageDataUri(urlPath?: string | null): Promise<string | null>
         });
         clearTimeout(timer);
         if (!res.ok) return null;
-        const ct = res.headers.get("content-type") || "image/jpeg";
+        const ct = res.headers.get("content-type") || "";
         if (!ct.startsWith("image/")) return null;
         const arr = await res.arrayBuffer();
         if (arr.byteLength > 2_000_000) return null;
-        return `data:${ct.split(";")[0]};base64,${Buffer.from(arr).toString("base64")}`;
+        return await loadImage(Buffer.from(arr));
       } catch {
         clearTimeout(timer);
         return null;
@@ -63,11 +73,39 @@ function getPartyLogoPath(shortCode?: string | null, dbUrl?: string | null): str
   return dbUrl ?? null;
 }
 
+function drawRoundedRect(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function truncateText(ctx: SKRSContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) {
+    t = t.slice(0, -1);
+  }
+  return `${t}…`;
+}
+
 export default async function ConstituencyOGImage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
+  ensureHindiFontRegistered();
   const { slug } = await params;
 
   const c = await prisma.constituency.findUnique({
@@ -77,7 +115,7 @@ export default async function ConstituencyOGImage({
         where: { isPublished: true, isArchived: false },
         include: {
           party: {
-            select: { shortCode: true, name: true, colorHex: true, symbolUrl: true },
+            select: { shortCode: true, name: true, nameHi: true, colorHex: true, symbolUrl: true },
           },
           _count: { select: { votes: { where: { isDemo: false } } } },
         },
@@ -90,10 +128,10 @@ export default async function ConstituencyOGImage({
     },
   });
 
-  const titleText = c ? `#${c.number} ${c.name.toUpperCase()} VIDHAN SABHA` : "HIMACHAL PRADESH 2027";
-  const subtitleText = c
-    ? `District ${c.district} • Himachal Pradesh Live Opinion Poll 2027`
-    : "All 68 Assembly Constituencies • Live Opinion Poll 2027";
+  const titleHi = c ? `#${c.number} ${c.nameHi} विधानसभा` : "हिमाचल प्रदेश 2027";
+  const subtitleHi = c
+    ? `जिला ${c.districtHi} (${c.district}) • हिमाचल प्रदेश लाइव ओपिनियन पोल`
+    : "सभी 68 विधानसभा क्षेत्र • लाइव ओपिनियन पोल";
   const totalVotes = c?._count.votes ?? 0;
 
   const rawTop = (c?.candidates ?? [])
@@ -110,436 +148,393 @@ export default async function ConstituencyOGImage({
       const isNota = cand.slug.startsWith("nota-") || cand.party?.shortCode === "NOTA";
       const votes = cand._count.votes;
       const pct = totalVotes > 0 ? Number(((votes / totalVotes) * 100).toFixed(1)) : 0;
-      const photoData = await loadImageDataUri(cand.photoUrl);
-      const logoData = await loadImageDataUri(
+      const photoImg = await loadPosterImage(cand.photoUrl);
+      const logoImg = await loadPosterImage(
         getPartyLogoPath(cand.party?.shortCode, cand.party?.symbolUrl)
       );
       return {
         id: cand.id,
         isNota,
-        fullName: isNota ? "NOTA (None of the Above)" : cand.fullName,
+        fullName: cand.fullName,
+        fullNameHi: isNota ? "नोटा (उपरोक्त में से कोई नहीं)" : cand.fullNameHi || cand.fullName,
         partyCode: cand.party?.shortCode || "IND",
-        partyName: isNota
-          ? "None of the Above"
-          : cand.party?.name || cand.customPartyName || "Independent",
+        partyNameHi: isNota
+          ? "नोटा (NOTA)"
+          : cand.party?.nameHi || cand.customPartyName || "निर्दलीय",
         color: cand.party?.colorHex || "#2563EB",
         votes,
         pct,
-        photoData,
-        logoData,
+        photoImg,
+        logoImg,
       };
     })
   );
 
-  const isTwoOrLess = topCandidates.length <= 2;
-  const row1 = topCandidates.slice(0, 2);
-  const row2 = topCandidates.slice(2, 4);
+  const W = 1200;
+  const H = 630;
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext("2d");
 
-  const renderLargeCard = (cand: (typeof topCandidates)[number], idx: number) => {
-    const initials = cand.isNota
-      ? "NOTA"
-      : cand.fullName
-          .split(" ")
-          .map((w) => w[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase();
+  const FONT = "NotoDevanagari, sans-serif";
 
-    return (
-      <div
-        key={cand.id}
-        style={{
-          flex: 1,
-          height: "282px",
-          backgroundColor: "#FFFFFF",
-          borderRadius: "22px",
-          padding: "24px 26px",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          borderTop: `8px solid ${cand.color}`,
-          boxShadow: "0 18px 38px rgba(0,0,0,0.35)",
-          color: "#0B1B3B",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "18px" }}>
-            <div style={{ position: "relative", display: "flex" }}>
-              {cand.photoData ? (
-                <img
-                  src={cand.photoData}
-                  width={104}
-                  height={104}
-                  style={{
-                    borderRadius: "999px",
-                    objectFit: "cover",
-                    border: `4px solid ${cand.color}`,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: "104px",
-                    height: "104px",
-                    borderRadius: "999px",
-                    backgroundColor: cand.color,
-                    color: "#FFFFFF",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "34px",
-                    fontWeight: 900,
-                    border: "4px solid #E2E8F0",
-                  }}
-                >
-                  {initials}
-                </div>
-              )}
-              {cand.logoData ? (
-                <img
-                  src={cand.logoData}
-                  width={38}
-                  height={38}
-                  style={{
-                    position: "absolute",
-                    right: "-4px",
-                    bottom: "-4px",
-                    borderRadius: "999px",
-                    backgroundColor: "#FFFFFF",
-                    border: "2px solid #CBD5E1",
-                    objectFit: "contain",
-                  }}
-                />
-              ) : null}
-            </div>
+  // 1. Rich Broadcast Navy-to-Indigo Studio Background
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, "#040918");
+  bgGrad.addColorStop(0.5, "#0B1D44");
+  bgGrad.addColorStop(1, "#153478");
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
 
-            <div style={{ display: "flex", flexDirection: "column", maxWidth: "250px" }}>
-              <span
-                style={{
-                  fontSize: "13px",
-                  fontWeight: 800,
-                  color: "#FFFFFF",
-                  backgroundColor: cand.color,
-                  padding: "3px 10px",
-                  borderRadius: "999px",
-                  alignSelf: "flex-start",
-                  marginBottom: "6px",
-                }}
-              >
-                #{idx + 1} • {cand.partyCode}
-              </span>
-              <span style={{ fontSize: "25px", fontWeight: 900, color: "#0B1B3B", lineHeight: 1.15 }}>
-                {cand.fullName}
-              </span>
-              <span style={{ fontSize: "14px", fontWeight: 700, color: "#475569", marginTop: "4px" }}>
-                {cand.partyName}
-              </span>
-            </div>
-          </div>
+  // Subtle broadcast studio glow accents
+  const glowLeft = ctx.createRadialGradient(150, 90, 20, 150, 90, 440);
+  glowLeft.addColorStop(0, "rgba(37, 99, 235, 0.34)");
+  glowLeft.addColorStop(1, "rgba(37, 99, 235, 0)");
+  ctx.fillStyle = glowLeft;
+  ctx.fillRect(0, 0, W, H);
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-            <span style={{ fontSize: "42px", fontWeight: 900, color: cand.color, lineHeight: 1 }}>
-              {cand.pct}%
-            </span>
-            <span
-              style={{
-                fontSize: "17px",
-                fontWeight: 800,
-                color: "#0F172A",
-                marginTop: "6px",
-                backgroundColor: "#F1F5F9",
-                padding: "4px 12px",
-                borderRadius: "10px",
-              }}
-            >
-              {cand.votes.toLocaleString("en-IN")} Votes
-            </span>
-          </div>
-        </div>
+  const glowRight = ctx.createRadialGradient(1050, 110, 20, 1050, 110, 440);
+  glowRight.addColorStop(0, "rgba(249, 115, 22, 0.30)");
+  glowRight.addColorStop(1, "rgba(249, 115, 22, 0)");
+  ctx.fillStyle = glowRight;
+  ctx.fillRect(0, 0, W, H);
 
-        <div
-          style={{
-            width: "100%",
-            height: "20px",
-            backgroundColor: "#E2E8F0",
-            borderRadius: "999px",
-            overflow: "hidden",
-            display: "flex",
-          }}
-        >
-          <div
-            style={{
-              width: `${Math.max(cand.pct, cand.votes > 0 ? 5 : 0)}%`,
-              height: "100%",
-              backgroundColor: cand.color,
-              borderRadius: "999px",
-            }}
-          />
-        </div>
-      </div>
-    );
-  };
+  // Outer golden border frame
+  ctx.strokeStyle = "rgba(251, 191, 36, 0.55)";
+  ctx.lineWidth = 6;
+  drawRoundedRect(ctx, 12, 12, W - 24, H - 24, 22);
+  ctx.stroke();
 
-  const renderCompactCard = (cand: (typeof topCandidates)[number], idx: number) => {
-    const initials = cand.isNota
-      ? "NOTA"
-      : cand.fullName
-          .split(" ")
-          .map((w) => w[0])
-          .join("")
-          .slice(0, 2)
-          .toUpperCase();
+  // 2. Top Broadcast Header Bar
+  drawRoundedRect(ctx, 32, 26, W - 64, 76, 16);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.09)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.16)";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
 
-    return (
-      <div
-        key={cand.id}
-        style={{
-          flex: 1,
-          height: "142px",
-          backgroundColor: "#FFFFFF",
-          borderRadius: "18px",
-          padding: "14px 18px",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          borderLeft: `10px solid ${cand.color}`,
-          boxShadow: "0 12px 24px rgba(0,0,0,0.3)",
-          color: "#0B1B3B",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "14px" }}>
-            <div style={{ position: "relative", display: "flex" }}>
-              {cand.photoData ? (
-                <img
-                  src={cand.photoData}
-                  width={68}
-                  height={68}
-                  style={{
-                    borderRadius: "999px",
-                    objectFit: "cover",
-                    border: `3px solid ${cand.color}`,
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: "68px",
-                    height: "68px",
-                    borderRadius: "999px",
-                    backgroundColor: cand.color,
-                    color: "#FFFFFF",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "22px",
-                    fontWeight: 900,
-                  }}
-                >
-                  {initials}
-                </div>
-              )}
-              {cand.logoData ? (
-                <img
-                  src={cand.logoData}
-                  width={26}
-                  height={26}
-                  style={{
-                    position: "absolute",
-                    right: "-3px",
-                    bottom: "-3px",
-                    borderRadius: "999px",
-                    backgroundColor: "#FFFFFF",
-                    border: "2px solid #CBD5E1",
-                    objectFit: "contain",
-                  }}
-                />
-              ) : null}
-            </div>
+  // Brand badge on left
+  drawRoundedRect(ctx, 48, 40, 212, 48, 12);
+  const brandGrad = ctx.createLinearGradient(48, 40, 260, 88);
+  brandGrad.addColorStop(0, "#2563EB");
+  brandGrad.addColorStop(1, "#1D4ED8");
+  ctx.fillStyle = brandGrad;
+  ctx.fill();
 
-            <div style={{ display: "flex", flexDirection: "column", maxWidth: "285px" }}>
-              <span style={{ fontSize: "21px", fontWeight: 900, color: "#0B1B3B", lineHeight: 1.15 }}>
-                #{idx + 1} {cand.fullName}
-              </span>
-              <span style={{ fontSize: "14px", fontWeight: 700, color: "#475569", marginTop: "3px" }}>
-                {cand.partyName} ({cand.partyCode})
-              </span>
-            </div>
-          </div>
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `700 21px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.fillText("VOTE METER 2027", 154, 71);
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
-            <span style={{ fontSize: "28px", fontWeight: 900, color: cand.color, lineHeight: 1 }}>
-              {cand.pct}%
-            </span>
-            <span style={{ fontSize: "15px", fontWeight: 800, color: "#0F172A", marginTop: "4px" }}>
-              {cand.votes.toLocaleString("en-IN")} Votes
-            </span>
-          </div>
-        </div>
+  // Constituency Hindi Title + District Subtitle
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `700 28px ${FONT}`;
+  ctx.fillText(truncateText(ctx, titleHi, 630), 278, 63);
 
-        <div
-          style={{
-            width: "100%",
-            height: "12px",
-            backgroundColor: "#E2E8F0",
-            borderRadius: "999px",
-            overflow: "hidden",
-            display: "flex",
-          }}
-        >
-          <div
-            style={{
-              width: `${Math.max(cand.pct, cand.votes > 0 ? 5 : 0)}%`,
-              height: "100%",
-              backgroundColor: cand.color,
-              borderRadius: "999px",
-            }}
-          />
-        </div>
-      </div>
-    );
-  };
+  ctx.fillStyle = "#93C5FD";
+  ctx.font = `700 15px ${FONT}`;
+  ctx.fillText(truncateText(ctx, subtitleHi, 630), 278, 88);
 
-  return new ImageResponse(
-    (
-      <div
-        style={{
-          height: "630px",
-          width: "1200px",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "space-between",
-          background: "linear-gradient(135deg, #040918 0%, #0B1D44 50%, #153478 100%)",
-          padding: "26px 36px",
-          color: "#FFFFFF",
-          fontFamily: "sans-serif",
-          border: "6px solid rgba(251, 191, 36, 0.55)",
-        }}
-      >
-        {/* Top Broadcast Header */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            backgroundColor: "rgba(255, 255, 255, 0.08)",
-            border: "1px solid rgba(255, 255, 255, 0.16)",
-            borderRadius: "16px",
-            padding: "12px 20px",
-          }}
-        >
-          <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "18px" }}>
-            <div
-              style={{
-                padding: "9px 18px",
-                borderRadius: "12px",
-                background: "linear-gradient(90deg, #2563EB 0%, #1D4ED8 100%)",
-                fontSize: "20px",
-                fontWeight: 900,
-                display: "flex",
-                letterSpacing: "0.5px",
-              }}
-            >
-              VOTE METER 2027
-            </div>
-            <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "26px", fontWeight: 900, lineHeight: 1.15 }}>{titleText}</span>
-              <span style={{ fontSize: "15px", color: "#93C5FD", fontWeight: 700, marginTop: "2px" }}>
-                {subtitleText}
-              </span>
-            </div>
-          </div>
+  // Live red badge on right
+  drawRoundedRect(ctx, 938, 40, 214, 48, 12);
+  ctx.fillStyle = "#DC2626";
+  ctx.fill();
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `700 19px ${FONT}`;
+  ctx.textAlign = "center";
+  ctx.fillText(`● LIVE • ${totalVotes.toLocaleString("en-IN")} वोट`, 1045, 71);
 
-          <div
-            style={{
-              backgroundColor: "#DC2626",
-              color: "#FFFFFF",
-              padding: "10px 20px",
-              borderRadius: "12px",
-              fontSize: "19px",
-              fontWeight: 900,
-              display: "flex",
-              boxShadow: "0 0 20px rgba(220,38,38,0.6)",
-            }}
-          >
-            LIVE • {totalVotes.toLocaleString("en-IN")} VOTES
-          </div>
-        </div>
+  // 3. Catchy Viral Saffron-Gold Ribbon
+  drawRoundedRect(ctx, 32, 114, W - 64, 74, 16);
+  const ribbonGrad = ctx.createLinearGradient(32, 114, W - 32, 188);
+  ribbonGrad.addColorStop(0, "#F97316");
+  ribbonGrad.addColorStop(0.5, "#EA580C");
+  ribbonGrad.addColorStop(1, "#D97706");
+  ctx.fillStyle = ribbonGrad;
+  ctx.fill();
 
-        {/* Catchy Viral Saffron-Gold Ribbon */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "linear-gradient(90deg, #F97316 0%, #EA580C 50%, #D97706 100%)",
-            borderRadius: "16px",
-            padding: "13px 24px",
-            boxShadow: "0 10px 24px rgba(234, 88, 12, 0.4)",
-          }}
-        >
-          <span style={{ fontSize: "32px", fontWeight: 900, color: "#FFFFFF", lineHeight: 1.15, letterSpacing: "0.5px" }}>
-            MAINE VOTE KAR DIYA — AB AAPKI BAARI!
-          </span>
-          <span style={{ fontSize: "16px", fontWeight: 700, color: "#FEF3C7", marginTop: "4px" }}>
-            Jaaniye {c?.name ?? "Aapki"} Vidhan Sabha Mein Kaun Hai Aage • Neeche Link Se Abhi Vote Dein!
-          </span>
-        </div>
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#FFFFFF";
+  ctx.font = `700 32px ${FONT}`;
+  ctx.fillText("मैंने वोट कर दिया — अब आपकी बारी!", W / 2, 151);
 
-        {/* Dynamic Auto-Fill Candidate Cards (Large for 1-2, 2x2 Grid for 3-4) */}
-        {isTwoOrLess ? (
-          <div style={{ display: "flex", flexDirection: "row", gap: "22px" }}>
-            {row1.map((cand, idx) => renderLargeCard(cand, idx))}
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-            <div style={{ display: "flex", flexDirection: "row", gap: "18px" }}>
-              {row1.map((cand, idx) => renderCompactCard(cand, idx))}
-            </div>
-            <div style={{ display: "flex", flexDirection: "row", gap: "18px" }}>
-              {row2.map((cand, idx) => renderCompactCard(cand, idx + 2))}
-            </div>
-          </div>
-        )}
-
-        {/* Bottom Broadcast Footer Strip */}
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            backgroundColor: "rgba(4, 10, 24, 0.78)",
-            border: "1px solid rgba(148, 163, 184, 0.25)",
-            borderRadius: "12px",
-            padding: "10px 20px",
-          }}
-        >
-          <span style={{ fontSize: "16px", color: "#FDE68A", fontWeight: 800 }}>
-            Janta Ka Mood, Janta Ki Aawaz! • 100% Secret Voting
-          </span>
-          <span style={{ fontSize: "18px", color: "#60A5FA", fontWeight: 800 }}>
-            hpvotemeter.in/constituency/{slug}
-          </span>
-        </div>
-      </div>
-    ),
-    { ...size }
+  ctx.fillStyle = "#FEF3C7";
+  ctx.font = `700 16px ${FONT}`;
+  ctx.fillText(
+    `जानिए ${c?.nameHi ?? "आपकी"} विधानसभा में अभी कौन चल रहा है आगे • नीचे दिए लिंक से अभी अपनी राय दें!`,
+    W / 2,
+    177
   );
+
+  // 4. Candidate Cards (Large 2-Card Layout for <=2, or Crisp 2x2 Grid for 3-4)
+  const isTwoOrLess = topCandidates.length <= 2;
+
+  if (isTwoOrLess) {
+    const gap = 24;
+    const cardW = (W - 64 - gap) / 2;
+    const cardH = 310;
+    const startY = 206;
+
+    topCandidates.forEach((cand, idx) => {
+      const x = 32 + idx * (cardW + gap);
+      const y = startY;
+
+      // White Broadcast Card
+      drawRoundedRect(ctx, x, y, cardW, cardH, 22);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      // Top colored accent strip
+      drawRoundedRect(ctx, x, y, cardW, 12, 8);
+      ctx.fillStyle = cand.color;
+      ctx.fill();
+
+      // Large Circular Portrait
+      const cx = x + 80;
+      const cy = y + 116;
+      const r = 56;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      if (cand.photoImg) {
+        const img = cand.photoImg;
+        const scale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      } else {
+        ctx.fillStyle = cand.color;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 32px ${FONT}`;
+        ctx.textAlign = "center";
+        const initials = cand.isNota
+          ? "NOTA"
+          : cand.fullName
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
+        ctx.fillText(initials, cx, cy + 12);
+      }
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = cand.color;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+
+      // Party Logo Badge
+      if (cand.logoImg) {
+        const lx = cx + 38;
+        const ly = cy + 38;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, 21, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.clip();
+        ctx.drawImage(cand.logoImg, lx - 17, ly - 17, 34, 34);
+        ctx.restore();
+      }
+
+      // Rank + Party Pill
+      const textX = x + 154;
+      drawRoundedRect(ctx, textX, y + 54, 118, 28, 14);
+      ctx.fillStyle = cand.color;
+      ctx.fill();
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = `700 13px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillText(`#${idx + 1} • ${cand.partyCode}`, textX + 59, y + 73);
+
+      // Candidate Hindi Name & Party Name
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0B1B3B";
+      ctx.font = `700 25px ${FONT}`;
+      ctx.fillText(truncateText(ctx, cand.fullNameHi, cardW - 290), textX, y + 114);
+
+      ctx.fillStyle = "#475569";
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(truncateText(ctx, cand.partyNameHi, cardW - 290), textX, y + 144);
+
+      // Big Percentage & Vote Badge on Right
+      ctx.textAlign = "right";
+      ctx.fillStyle = cand.color;
+      ctx.font = `700 42px ${FONT}`;
+      ctx.fillText(`${cand.pct}%`, x + cardW - 24, y + 108);
+
+      drawRoundedRect(ctx, x + cardW - 126, y + 124, 102, 34, 10);
+      ctx.fillStyle = "#F1F5F9";
+      ctx.fill();
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `700 17px ${FONT}`;
+      ctx.textAlign = "center";
+      ctx.fillText(`${cand.votes.toLocaleString("en-IN")} वोट`, x + cardW - 75, y + 147);
+
+      // Bottom Progress Bar
+      const barX = x + 28;
+      const barY = y + 244;
+      const barW = cardW - 56;
+      const barH = 22;
+      drawRoundedRect(ctx, barX, barY, barW, barH, 11);
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fill();
+
+      const fillW = Math.max(cand.votes > 0 ? 22 : 0, (barW * Math.min(cand.pct, 100)) / 100);
+      if (fillW > 0) {
+        drawRoundedRect(ctx, barX, barY, fillW, barH, 11);
+        ctx.fillStyle = cand.color;
+        ctx.fill();
+      }
+    });
+  } else {
+    const gapX = 22;
+    const gapY = 18;
+    const cardW = (W - 64 - gapX) / 2;
+    const cardH = 152;
+    const startY = 204;
+
+    topCandidates.forEach((cand, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = 32 + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+
+      drawRoundedRect(ctx, x, y, cardW, cardH, 18);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fill();
+
+      drawRoundedRect(ctx, x, y, 10, cardH, 6);
+      ctx.fillStyle = cand.color;
+      ctx.fill();
+
+      const cx = x + 64;
+      const cy = y + 64;
+      const r = 42;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.closePath();
+      ctx.clip();
+      if (cand.photoImg) {
+        const img = cand.photoImg;
+        const scale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+      } else {
+        ctx.fillStyle = cand.color;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 24px ${FONT}`;
+        ctx.textAlign = "center";
+        const initials = cand.isNota
+          ? "NOTA"
+          : cand.fullName
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
+        ctx.fillText(initials, cx, cy + 9);
+      }
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = cand.color;
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+
+      if (cand.logoImg) {
+        const lx = cx + 28;
+        const ly = cy + 28;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, 16, 0, Math.PI * 2);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fill();
+        ctx.strokeStyle = "#CBD5E1";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.clip();
+        ctx.drawImage(cand.logoImg, lx - 13, ly - 13, 26, 26);
+        ctx.restore();
+      }
+
+      const textX = x + 124;
+      const maxW = cardW - 250;
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#0B1B3B";
+      ctx.font = `700 22px ${FONT}`;
+      ctx.fillText(truncateText(ctx, `#${idx + 1} ${cand.fullNameHi}`, maxW), textX, y + 52);
+
+      ctx.fillStyle = "#475569";
+      ctx.font = `700 15px ${FONT}`;
+      ctx.fillText(
+        truncateText(ctx, `${cand.partyNameHi} (${cand.partyCode})`, maxW),
+        textX,
+        y + 80
+      );
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = cand.color;
+      ctx.font = `700 30px ${FONT}`;
+      ctx.fillText(`${cand.pct}%`, x + cardW - 20, y + 54);
+
+      ctx.fillStyle = "#0F172A";
+      ctx.font = `700 16px ${FONT}`;
+      ctx.fillText(`${cand.votes.toLocaleString("en-IN")} वोट`, x + cardW - 20, y + 82);
+
+      const barX = x + 22;
+      const barY = y + 120;
+      const barW = cardW - 42;
+      const barH = 14;
+      drawRoundedRect(ctx, barX, barY, barW, barH, 7);
+      ctx.fillStyle = "#E2E8F0";
+      ctx.fill();
+
+      const fillW = Math.max(cand.votes > 0 ? 18 : 0, (barW * Math.min(cand.pct, 100)) / 100);
+      if (fillW > 0) {
+        drawRoundedRect(ctx, barX, barY, fillW, barH, 7);
+        ctx.fillStyle = cand.color;
+        ctx.fill();
+      }
+    });
+  }
+
+  // 5. Bottom Broadcast Footer Strip
+  drawRoundedRect(ctx, 32, H - 72, W - 64, 46, 12);
+  ctx.fillStyle = "rgba(4, 10, 24, 0.84)";
+  ctx.fill();
+  ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#FDE68A";
+  ctx.font = `700 17px ${FONT}`;
+  ctx.fillText("जनता का मूड, जनता की आवाज़! • 100% गुप्त मतदान", 50, H - 43);
+
+  ctx.textAlign = "right";
+  ctx.fillStyle = "#60A5FA";
+  ctx.font = `700 18px ${FONT}`;
+  ctx.fillText(`hpvotemeter.in/constituency/${slug}`, W - 50, H - 43);
+
+  const pngBuffer = canvas.toBuffer("image/png");
+
+  return new Response(new Uint8Array(pngBuffer), {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": "no-store, max-age=0",
+    },
+  });
 }
