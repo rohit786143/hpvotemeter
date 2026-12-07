@@ -1,0 +1,31 @@
+name: Auto Deploy Vote Meter to Namecheap VPS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy to Namecheap VPS (Port 3010 - Isolated from other sites)
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          port: 22
+          script_stop: true
+          script: |
+            set -e
+            cd /var/www/hpvotemeter
+            git pull origin main
+            npm install --no-audit --no-fund
+            npx prisma generate
+            npx prisma db push
+            NODE_OPTIONS="--max-old-space-size=1536" npm run build
+            pm2 restart hpvotemeter
+            pm2 save
+            echo "✅ hpvotemeter.in deployed successfully!"

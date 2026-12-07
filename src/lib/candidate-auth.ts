@@ -6,7 +6,10 @@ import { prisma } from "./prisma";
 export const CANDIDATE_SESSION_COOKIE = "vm_candidate_session";
 
 function getSecretBytes(): Uint8Array {
-  const secret = process.env.SESSION_SECRET || "votemeter-dev-only-session-secret-change-in-prod";
+  const secret =
+    process.env.SESSION_SECRET ||
+    process.env.JWT_SECRET ||
+    "votemeter-dev-only-session-secret-change-in-prod";
   return new TextEncoder().encode(`candidate:${secret}`);
 }
 

@@ -8,7 +8,7 @@ import type { Prisma } from "@prisma/client";
 export const ADMIN_SESSION_COOKIE = "vm_admin_session";
 
 function getSessionSecretBytes(): Uint8Array {
-  const secret = process.env.SESSION_SECRET;
+  const secret = process.env.SESSION_SECRET || process.env.JWT_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("SESSION_SECRET must be set in production");

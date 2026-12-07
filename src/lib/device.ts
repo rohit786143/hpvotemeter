@@ -7,7 +7,11 @@ const UUID_V4_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function getDeviceHmacSecret(): string {
-  const secret = process.env.DEVICE_HMAC_SECRET || process.env.SESSION_SECRET;
+  const secret =
+    process.env.DEVICE_HMAC_SECRET ||
+    process.env.DEVICE_HASH_SECRET ||
+    process.env.SESSION_SECRET ||
+    process.env.JWT_SECRET;
   if (!secret) {
     if (process.env.NODE_ENV === "production") {
       throw new Error("DEVICE_HMAC_SECRET must be set in production");
