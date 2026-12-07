@@ -297,6 +297,33 @@ export default function AdminSettingsPage() {
           </button>
         )}
       </div>
+
+      {/* Danger Zone: Reset All Votes for Fresh Voting */}
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-6 shadow-sm space-y-3">
+        <div>
+          <h2 className="text-base font-extrabold text-rose-800">
+            सभी वोट रीसेट करें (Reset All Votes to 0)
+          </h2>
+          <p className="mt-1 text-xs text-rose-700/80">
+            फ्रेश वोटिंग शुरू करने के लिए सभी 68 विधानसभाओं, मुख्यमंत्री पसंद (CM 2027), 2027 सरकार पोल और डिवाइस वोटिंग रिकॉर्ड्स को 0 पर रीसेट करें। (उम्मीदवार, पंचायतें और सेटिंग्स सुरक्षित रहेंगी।)
+          </p>
+        </div>
+
+        {resetMsg && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800">
+            {resetMsg}
+          </div>
+        )}
+
+        <button
+          type="button"
+          disabled={resettingVotes}
+          onClick={handleResetAllVotes}
+          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+        >
+          {resettingVotes ? "रीसेट हो रहा है..." : "सभी वोट 0 (रीसेट) करें"}
+        </button>
+      </div>
     </div>
   );
 }
