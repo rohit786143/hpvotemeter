@@ -423,7 +423,13 @@ export function ShareVoteStatusCard({
     }
   }
 
-  async function tryNativeImageShare(): Promise<boolean> {
+  function isMobileDevice(): boolean {
+    if (typeof navigator === "undefined") return false;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  }
+
+  async function tryMobileNativeImageShare(): Promise<boolean> {
+    if (!isMobileDevice()) return false;
     if (typeof navigator === "undefined" || !navigator.share) return false;
     const file = await getPosterFile();
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -442,15 +448,25 @@ export function ShareVoteStatusCard({
   }
 
   async function handleWhatsAppShare() {
-    const shared = await tryNativeImageShare();
-    if (shared) return;
+    if (isMobileDevice()) {
+      const shared = await tryMobileNativeImageShare();
+      if (shared) return;
+      window.open(
+        `https://api.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+      return;
+    }
+
+    // Desktop / PC: Redirect directly to WhatsApp Web + download HD poster image
     downloadPoster();
     window.open(
-      `https://wa.me/?text=${encodeURIComponent(shareCaption)}`,
+      `https://web.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("पोस्टर डाउनलोड हो गया और WhatsApp लिंक खुल गया!");
+    showToast("WhatsApp Web खुल गया है और HD पोस्टर डाउनलोड हो गया है!");
   }
 
   async function handleFacebookShare() {
@@ -466,8 +482,10 @@ export function ShareVoteStatusCard({
 
   async function handleInstagramShare() {
     await copyCaptionToClipboard();
-    const shared = await tryNativeImageShare();
-    if (shared) return;
+    if (isMobileDevice()) {
+      const shared = await tryMobileNativeImageShare();
+      if (shared) return;
+    }
     downloadPoster();
     showToast(
       "HD पोस्टर डाउनलोड हो गया और विधानसभा लिंक के साथ कैप्शन कॉपी हो गया — अब Instagram Story/Post पर शेयर करें!"

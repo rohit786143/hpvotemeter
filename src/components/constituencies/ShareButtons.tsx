@@ -12,8 +12,17 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
   const [copied, setCopied] = useState(false);
 
   const shareText = `${title} – अपनी राय दर्ज करें और लाइव Opinion Trend देखें: ${url}`;
-  const whatsappHref = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
   const facebookHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`;
+
+  function handleWhatsAppClick() {
+    const isMobile =
+      typeof navigator !== "undefined" &&
+      /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const targetUrl = isMobile
+      ? `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`
+      : `https://web.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
+    window.open(targetUrl, "_blank", "noopener,noreferrer");
+  }
 
   async function handleCopy() {
     try {
@@ -31,15 +40,14 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
         <Share2 className="h-3.5 w-3.5" />
         शेयर करें:
       </span>
-      <a
-        href={whatsappHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+      <button
+        type="button"
+        onClick={handleWhatsAppClick}
+        className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 cursor-pointer"
       >
         <MessageCircle className="h-3.5 w-3.5" />
         WhatsApp
-      </a>
+      </button>
       <a
         href={facebookHref}
         target="_blank"
