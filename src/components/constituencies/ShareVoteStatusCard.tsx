@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Share2, Download, Check, Sparkles, Copy } from "lucide-react";
 import type { ConstituencyCandidateItem } from "./ConstituencyInteractiveSection";
 import { cn } from "@/lib/utils";
@@ -20,61 +20,17 @@ interface ShareVoteStatusCardProps {
   onClose?: () => void;
 }
 
-function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.crossOrigin = "anonymous";
-    const timer = setTimeout(() => resolve(null), 3500);
-    img.onload = () => {
-      clearTimeout(timer);
-      resolve(img);
-    };
-    img.onerror = () => {
-      clearTimeout(timer);
-      resolve(null);
-    };
-    img.src = src;
-  });
-}
-
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-) {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
-function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
-  if (ctx.measureText(text).width <= maxWidth) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(`${t}…`).width > maxWidth) {
-    t = t.slice(0, -1);
-  }
-  return `${t}…`;
-}
-
 export function ShareVoteStatusCard({
   constituency,
-  candidates,
   totalVotes,
   variant = "inline",
   onClose,
 }: ShareVoteStatusCardProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [copiedCaption, setCopiedCaption] = useState(false);
+
+  // Single unified HD poster URL used BOTH on the website preview AND in WhatsApp/FB/X OpenGraph!
+  const posterImageUrl = `/constituency/${constituency.slug}/opengraph-image?v=${totalVotes}`;
 
   const pageUrl = useMemo(() => {
     const base =
@@ -83,17 +39,6 @@ export function ShareVoteStatusCard({
         : `https://hpvotemeter.in/constituency/${constituency.slug}`;
     return `${base}?v=${totalVotes}`;
   }, [constituency.slug, totalVotes]);
-
-  // Sort candidates by live votes (NOTA last), take top 4 for crisp 1200x630 landscape poster
-  const topCandidates = useMemo(() => {
-    const sorted = [...candidates].sort((a, b) => {
-      const aNota = a.partyShortCode === "NOTA" ? 1 : 0;
-      const bNota = b.partyShortCode === "NOTA" ? 1 : 0;
-      if (aNota !== bNota) return aNota - bNota;
-      return b.votes - a.votes || a.fullName.localeCompare(b.fullName);
-    });
-    return sorted.slice(0, 4);
-  }, [candidates]);
 
   const shareCaption = useMemo(() => {
     return (
@@ -104,314 +49,45 @@ export function ShareVoteStatusCard({
     );
   }, [constituency.number, constituency.nameHi, constituency.districtHi, totalVotes, pageUrl]);
 
-  // Render high-res 1200x630 landscape share image on Canvas
-  useEffect(() => {
-    let cancelled = false;
-
-    async function renderPoster() {
-      const canvas = canvasRef.current;
-      if (!canvas) return;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
-
-      const W = 1200;
-      const H = 630;
-      canvas.width = W;
-      canvas.height = H;
-
-      // 1. Rich Broadcast Navy-to-Indigo Background
-      const bgGrad = ctx.createLinearGradient(0, 0, W, H);
-      bgGrad.addColorStop(0, "#050B1C");
-      bgGrad.addColorStop(0.52, "#0B1D42");
-      bgGrad.addColorStop(1, "#132E6B");
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, W, H);
-
-      // Ambient saffron & blue glow accents
-      const glowLeft = ctx.createRadialGradient(140, 90, 20, 140, 90, 420);
-      glowLeft.addColorStop(0, "rgba(37, 99, 235, 0.34)");
-      glowLeft.addColorStop(1, "rgba(37, 99, 235, 0)");
-      ctx.fillStyle = glowLeft;
-      ctx.fillRect(0, 0, W, H);
-
-      const glowRight = ctx.createRadialGradient(1060, 120, 20, 1060, 120, 420);
-      glowRight.addColorStop(0, "rgba(249, 115, 22, 0.30)");
-      glowRight.addColorStop(1, "rgba(249, 115, 22, 0)");
-      ctx.fillStyle = glowRight;
-      ctx.fillRect(0, 0, W, H);
-
-      // Outer golden accent border
-      ctx.strokeStyle = "rgba(251, 191, 36, 0.35)";
-      ctx.lineWidth = 4;
-      drawRoundedRect(ctx, 14, 14, W - 28, H - 28, 22);
-      ctx.stroke();
-
-      // 2. Top Broadcast Header Bar
-      drawRoundedRect(ctx, 32, 28, W - 64, 74, 16);
-      ctx.fillStyle = "rgba(255, 255, 255, 0.08)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-
-      // Brand pill on left
-      drawRoundedRect(ctx, 48, 42, 210, 46, 12);
-      const brandGrad = ctx.createLinearGradient(48, 42, 258, 88);
-      brandGrad.addColorStop(0, "#2563EB");
-      brandGrad.addColorStop(1, "#1D4ED8");
-      ctx.fillStyle = brandGrad;
-      ctx.fill();
-
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 22px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("VOTE METER 2027", 153, 73);
-
-      // Constituency Name in center-left of header
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 28px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.fillText(
-        `#${constituency.number} ${constituency.nameHi} विधानसभा`,
-        278,
-        64
-      );
-      ctx.fillStyle = "#93C5FD";
-      ctx.font = "700 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.fillText(
-        `जिला ${constituency.districtHi} (${constituency.district}) • हिमाचल प्रदेश लाइव ओपिनियन पोल`,
-        278,
-        88
-      );
-
-      // Live Badge + Total Votes on right
-      drawRoundedRect(ctx, 945, 42, 205, 46, 12);
-      ctx.fillStyle = "#DC2626";
-      ctx.fill();
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 18px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`● LIVE • ${totalVotes.toLocaleString("en-IN")} वोट`, 1047, 72);
-
-      // 3. Catchy Viral Banner ("मैंने वोट कर दिया — अब आपकी बारी!")
-      drawRoundedRect(ctx, 32, 116, W - 64, 72, 16);
-      const bannerGrad = ctx.createLinearGradient(32, 116, W - 32, 188);
-      bannerGrad.addColorStop(0, "#F97316");
-      bannerGrad.addColorStop(0.5, "#EA580C");
-      bannerGrad.addColorStop(1, "#D97706");
-      ctx.fillStyle = bannerGrad;
-      ctx.fill();
-
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#FFFFFF";
-      ctx.font = "900 32px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.fillText("मैंने वोट कर दिया — अब आपकी बारी!", W / 2, 152);
-      ctx.fillStyle = "#FEF3C7";
-      ctx.font = "700 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.fillText(
-        `जानिए ${constituency.nameHi} विधानसभा में अभी कौन चल रहा है आगे • नीचे दिए लिंक से अभी वोट दें`,
-        W / 2,
-        177
-      );
-
-      // 4. Candidate Live Status Cards (2x2 Grid for up to 4 candidates, or centered if fewer)
-      const loadedPhotos = await Promise.all(
-        topCandidates.map(async (c) => ({
-          photo: c.photoUrl ? await loadImage(c.photoUrl) : null,
-          symbol: c.partySymbolUrl ? await loadImage(c.partySymbolUrl) : null,
-        }))
-      );
-
-      if (cancelled) return;
-
-      const cardGapX = 24;
-      const cardGapY = 18;
-      const startX = 32;
-      const startY = 204;
-      const cardW = (W - 64 - cardGapX) / 2;
-      const cardH = 160;
-
-      topCandidates.forEach((c, idx) => {
-        const col = idx % 2;
-        const row = Math.floor(idx / 2);
-        const x = startX + col * (cardW + cardGapX);
-        const y = startY + row * (cardH + cardGapY);
-
-        // Card container
-        drawRoundedRect(ctx, x, y, cardW, cardH, 18);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.96)";
-        ctx.fill();
-
-        // Left party accent bar
-        drawRoundedRect(ctx, x, y, 10, cardH, 6);
-        ctx.fillStyle = c.partyColor || "#2563EB";
-        ctx.fill();
-
-        // Circular Candidate Photo
-        const photoCX = x + 68;
-        const photoCY = y + 66;
-        const photoR = 44;
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(photoCX, photoCY, photoR, 0, Math.PI * 2);
-        ctx.closePath();
-        ctx.clip();
-
-        const loaded = loadedPhotos[idx];
-        if (loaded?.photo) {
-          const img = loaded.photo;
-          const scale = Math.max((photoR * 2) / img.width, (photoR * 2) / img.height);
-          const dw = img.width * scale;
-          const dh = img.height * scale;
-          ctx.drawImage(img, photoCX - dw / 2, photoCY - dh / 2, dw, dh);
-        } else {
-          ctx.fillStyle = c.partyColor || "#1E293B";
-          ctx.fillRect(photoCX - photoR, photoCY - photoR, photoR * 2, photoR * 2);
-          ctx.fillStyle = "#FFFFFF";
-          ctx.font = "900 26px sans-serif";
-          ctx.textAlign = "center";
-          const initials =
-            c.partyShortCode === "NOTA"
-              ? "NOTA"
-              : c.fullName
-                  .split(" ")
-                  .map((w) => w[0])
-                  .join("")
-                  .slice(0, 2)
-                  .toUpperCase();
-          ctx.fillText(initials, photoCX, photoCY + 9);
-        }
-        ctx.restore();
-
-        // Photo ring border
-        ctx.beginPath();
-        ctx.arc(photoCX, photoCY, photoR, 0, Math.PI * 2);
-        ctx.strokeStyle = c.partyColor || "#0B1B3B";
-        ctx.lineWidth = 3.5;
-        ctx.stroke();
-
-        // Party Logo badge overlapping bottom-right of photo
-        if (loaded?.symbol) {
-          const symCX = photoCX + 32;
-          const symCY = photoCY + 30;
-          ctx.save();
-          ctx.beginPath();
-          ctx.arc(symCX, symCY, 18, 0, Math.PI * 2);
-          ctx.fillStyle = "#FFFFFF";
-          ctx.fill();
-          ctx.strokeStyle = "#CBD5E1";
-          ctx.lineWidth = 2;
-          ctx.stroke();
-          ctx.clip();
-          ctx.drawImage(loaded.symbol, symCX - 15, symCY - 15, 30, 30);
-          ctx.restore();
-        }
-
-        // Candidate Name & Party
-        const textX = x + 130;
-        const maxTextW = cardW - 255;
-        ctx.textAlign = "left";
-        ctx.fillStyle = "#0B1B3B";
-        ctx.font = "900 24px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-        ctx.fillText(truncateText(ctx, c.fullNameHi || c.fullName, maxTextW), textX, y + 52);
-
-        ctx.fillStyle = "#475569";
-        ctx.font = "700 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-        ctx.fillText(
-          truncateText(ctx, `${c.partyNameHi} (${c.partyShortCode})`, maxTextW),
-          textX,
-          y + 80
-        );
-
-        // Vote Count & Percentage on top-right of card
-        ctx.textAlign = "right";
-        ctx.fillStyle = c.partyColor || "#0B1B3B";
-        ctx.font = "900 30px 'Segoe UI', sans-serif";
-        ctx.fillText(`${c.percentage}%`, x + cardW - 20, y + 54);
-
-        ctx.fillStyle = "#0F172A";
-        ctx.font = "800 16px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-        ctx.fillText(`${c.votes.toLocaleString("en-IN")} वोट`, x + cardW - 20, y + 80);
-
-        // Progress bar at bottom of card
-        const barX = x + 24;
-        const barY = y + 124;
-        const barW = cardW - 44;
-        const barH = 16;
-        drawRoundedRect(ctx, barX, barY, barW, barH, 8);
-        ctx.fillStyle = "#E2E8F0";
-        ctx.fill();
-
-        const fillW = Math.max(c.votes > 0 ? 18 : 0, (barW * Math.min(c.percentage, 100)) / 100);
-        if (fillW > 0) {
-          drawRoundedRect(ctx, barX, barY, fillW, barH, 8);
-          ctx.fillStyle = c.partyColor || "#2563EB";
-          ctx.fill();
-        }
-      });
-
-      // 5. Footer Strip with Constituency URL
-      drawRoundedRect(ctx, 32, H - 72, W - 64, 46, 12);
-      ctx.fillStyle = "rgba(15, 23, 42, 0.85)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.25)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.textAlign = "left";
-      ctx.fillStyle = "#FDE68A";
-      ctx.font = "800 17px 'Noto Sans Devanagari', 'Segoe UI', sans-serif";
-      ctx.fillText("जनता का मूड, जनता की आवाज़! • 100% गुप्त मतदान", 50, H - 43);
-
-      ctx.textAlign = "right";
-      ctx.fillStyle = "#60A5FA";
-      ctx.font = "800 18px 'Segoe UI', sans-serif";
-      ctx.fillText(`hpvotemeter.in/constituency/${constituency.slug}`, W - 50, H - 43);
-
-      if (!cancelled) {
-        try {
-          setPreviewUrl(canvas.toDataURL("image/png"));
-        } catch {
-          // ignore tainted canvas edge case
-        }
-      }
-    }
-
-    renderPoster();
-    return () => {
-      cancelled = true;
-    };
-  }, [constituency, topCandidates, totalVotes]);
-
   function showToast(msg: string) {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
   }
 
-  async function getPosterFile(): Promise<File | null> {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => {
-        if (!blob) return resolve(null);
-        resolve(
-          new File([blob], `hpvotemeter-${constituency.slug}-live.png`, {
-            type: "image/png",
-          })
-        );
-      }, "image/png");
-    });
+  function isMobileDevice(): boolean {
+    if (typeof navigator === "undefined") return false;
+    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
   }
 
-  function downloadPoster() {
-    if (!previewUrl) return;
-    const a = document.createElement("a");
-    a.href = previewUrl;
-    a.download = `hpvotemeter-${constituency.slug}-live.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
+  async function fetchPosterFile(): Promise<File | null> {
+    try {
+      const res = await fetch(posterImageUrl, { cache: "no-store" });
+      if (!res.ok) return null;
+      const blob = await res.blob();
+      return new File([blob], `hpvotemeter-${constituency.slug}-live.png`, {
+        type: "image/png",
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  async function downloadPoster() {
+    try {
+      const res = await fetch(posterImageUrl, { cache: "no-store" });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = `hpvotemeter-${constituency.slug}-live.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(objUrl), 2000);
+    } catch {
+      // ignore
+    }
   }
 
   async function copyCaptionToClipboard() {
@@ -424,15 +100,10 @@ export function ShareVoteStatusCard({
     }
   }
 
-  function isMobileDevice(): boolean {
-    if (typeof navigator === "undefined") return false;
-    return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  }
-
   async function tryMobileNativeImageShare(): Promise<boolean> {
     if (!isMobileDevice()) return false;
     if (typeof navigator === "undefined" || !navigator.share) return false;
-    const file = await getPosterFile();
+    const file = await fetchPosterFile();
     if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({
@@ -450,8 +121,6 @@ export function ShareVoteStatusCard({
 
   async function handleWhatsAppShare() {
     if (isMobileDevice()) {
-      const shared = await tryMobileNativeImageShare();
-      if (shared) return;
       window.open(
         `https://api.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
         "_blank",
@@ -460,13 +129,13 @@ export function ShareVoteStatusCard({
       return;
     }
 
-    // Desktop / PC: Redirect directly to WhatsApp Web (live OG image preview appears automatically!)
+    // Desktop / PC: Redirect directly to WhatsApp Web (same live OG poster appears automatically!)
     window.open(
       `https://web.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("WhatsApp Web खुल गया है — लिंक प्रीव्यू में लाइव वोट पोस्टर अपने आप दिख जाएगा!");
+    showToast("WhatsApp Web खुल गया है — यही HD पोस्टर लिंक प्रीव्यू में अपने आप दिखेगा!");
   }
 
   async function handleFacebookShare() {
@@ -476,7 +145,7 @@ export function ShareVoteStatusCard({
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("Facebook शेयर खुल गया है — लाइव पोस्टर प्रीव्यू अपने आप आ जाएगा!");
+    showToast("Facebook शेयर खुल गया है — यही HD पोस्टर अपने आप प्रीव्यू में दिखेगा!");
   }
 
   async function handleInstagramShare() {
@@ -485,7 +154,7 @@ export function ShareVoteStatusCard({
       const shared = await tryMobileNativeImageShare();
       if (shared) return;
     }
-    downloadPoster();
+    await downloadPoster();
     showToast(
       "HD पोस्टर डाउनलोड हो गया और विधानसभा लिंक के साथ कैप्शन कॉपी हो गया — अब Instagram Story/Post पर शेयर करें!"
     );
@@ -498,7 +167,7 @@ export function ShareVoteStatusCard({
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("X (Twitter) शेयर खुल गया है — लाइव पोस्टर प्रीव्यू अपने आप आ जाएगा!");
+    showToast("X (Twitter) शेयर खुल गया है — यही HD पोस्टर अपने आप प्रीव्यू में दिखेगा!");
   }
 
   const isPostVote = variant === "post-vote";
@@ -512,17 +181,12 @@ export function ShareVoteStatusCard({
           : "border-orange-200/90 bg-gradient-to-br from-[#FFF7ED] via-white to-[#EFF6FF] p-5 sm:p-6"
       )}
     >
-      {/* Hidden HD 1200x630 Canvas */}
-      <canvas ref={canvasRef} className="hidden" aria-hidden="true" />
-
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <span
             className={cn(
               "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold",
-              isPostVote
-                ? "bg-emerald-600 text-white"
-                : "bg-orange-500 text-white"
+              isPostVote ? "bg-emerald-600 text-white" : "bg-orange-500 text-white"
             )}
           >
             <Sparkles className="h-3.5 w-3.5" />
@@ -549,19 +213,13 @@ export function ShareVoteStatusCard({
         )}
       </div>
 
-      {/* Live Landscape Poster Preview */}
-      <div className="mt-4 overflow-hidden rounded-2xl border-2 border-slate-200 bg-[#07122A] shadow-lg">
-        {previewUrl ? (
-          <img
-            src={previewUrl}
-            alt={`${constituency.nameHi} Live Vote Status Poster`}
-            className="h-auto w-full object-cover"
-          />
-        ) : (
-          <div className="flex aspect-[1200/630] items-center justify-center text-xs font-bold text-slate-300">
-            लाइव वोट स्टेटस पोस्टर तैयार हो रहा है...
-          </div>
-        )}
+      {/* Unified Live HD Broadcast Poster Preview (100% Identical on Website, WhatsApp, FB & X) */}
+      <div className="mt-4 overflow-hidden rounded-2xl border-2 border-slate-200 bg-[#040918] shadow-lg">
+        <img
+          src={posterImageUrl}
+          alt={`${constituency.nameHi} Live Vote Status Poster`}
+          className="h-auto w-full object-cover"
+        />
       </div>
 
       {/* Share Platform Buttons: WhatsApp, Facebook, Instagram, X + Download */}
@@ -604,9 +262,9 @@ export function ShareVoteStatusCard({
 
         <button
           type="button"
-          onClick={() => {
-            downloadPoster();
-            copyCaptionToClipboard();
+          onClick={async () => {
+            await downloadPoster();
+            await copyCaptionToClipboard();
             showToast("HD पोस्टर डाउनलोड और लिंक के साथ कैप्शन कॉपी हो गया!");
           }}
           className="col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-extrabold text-slate-800 shadow-2xs transition hover:bg-slate-100 sm:col-span-1 cursor-pointer"
