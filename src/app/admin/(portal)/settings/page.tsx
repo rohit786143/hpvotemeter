@@ -31,6 +31,30 @@ export default function AdminSettingsPage() {
   const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUrl: string } | null>(null);
   const [totpCode, setTotpCode] = useState("");
   const [totpMsg, setTotpMsg] = useState<string | null>(null);
+  const [resettingVotes, setResettingVotes] = useState(false);
+  const [resetMsg, setResetMsg] = useState<string | null>(null);
+
+  async function handleResetAllVotes() {
+    const ok = window.confirm(
+      "क्या आप वाकई सभी 68 विधानसभाओं, मुख्यमंत्री पोल और 2027 सरकार पोल के सभी वोट 0 (रीसेट) करना चाहते हैं? यह क्रिया वापस नहीं ली जा सकती।"
+    );
+    if (!ok) return;
+    setResettingVotes(true);
+    setResetMsg(null);
+    try {
+      const res = await fetch("/api/admin/reset-votes", { method: "POST" });
+      const data = await res.json();
+      if (res.ok) {
+        setResetMsg(data.message || "सभी वोट 0 (रीसेट) कर दिए गए हैं।");
+      } else {
+        setResetMsg(data.error || "वोट रीसेट नहीं हो सके।");
+      }
+    } catch {
+      setResetMsg("नेटवर्क त्रुटि हुई। कृपया पुनः प्रयास करें।");
+    } finally {
+      setResettingVotes(false);
+    }
+  }
 
   useEffect(() => {
     Promise.all([
