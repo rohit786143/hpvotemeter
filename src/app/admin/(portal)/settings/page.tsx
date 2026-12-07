@@ -33,6 +33,7 @@ export default function AdminSettingsPage() {
   const [totpMsg, setTotpMsg] = useState<string | null>(null);
   const [resettingVotes, setResettingVotes] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [adminEmail, setAdminEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [changingPwd, setChangingPwd] = useState(false);
@@ -47,18 +48,20 @@ export default function AdminSettingsPage() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "change_password",
+          action: "change_credentials",
+          newEmail: adminEmail,
           currentPassword,
           newPassword,
         }),
       });
       const data = await res.json();
       if (res.ok) {
-        setPwdMsg({ type: "success", text: data.message || "पासवर्ड बदल दिया गया है!" });
+        setPwdMsg({ type: "success", text: data.message || "एडमिन ईमेल व पासवर्ड अपडेट हो गया है!" });
+        if (data.email) setAdminEmail(data.email);
         setCurrentPassword("");
         setNewPassword("");
       } else {
-        setPwdMsg({ type: "error", text: data.error || "पासवर्ड नहीं बदल सका।" });
+        setPwdMsg({ type: "error", text: data.error || "अपडेट नहीं हो सका।" });
       }
     } catch {
       setPwdMsg({ type: "error", text: "नेटवर्क त्रुटि हुई।" });
@@ -102,7 +105,10 @@ export default function AdminSettingsPage() {
         });
       }
       if (sData.poll) setPoll(sData.poll);
-      if (meData.user) setTwoFactorEnabled(Boolean(meData.user.twoFactorEnabled));
+      if (meData.user) {
+        setTwoFactorEnabled(Boolean(meData.user.twoFactorEnabled));
+        if (meData.user.email) setAdminEmail(meData.user.email);
+      }
       setLoading(false);
     });
   }, []);
@@ -355,17 +361,17 @@ export default function AdminSettingsPage() {
         )}
       </div>
 
-      {/* Change Admin Password */}
+      {/* Change Admin Login Email (Username) & Password */}
       <form
         onSubmit={handleChangePassword}
         className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-xs"
       >
         <div>
           <h2 className="text-base font-extrabold text-[#0B1B3B]">
-            एडमिन पासवर्ड बदलें (Change Admin Password)
+            एडमिन लॉगिन ईमेल व पासवर्ड बदलें (Change Admin Email & Password)
           </h2>
           <p className="mt-0.5 text-slate-500">
-            अपने एडमिन अकाउंट (`admin@votemeter.in`) का नया पासवर्ड सेट करें।
+            अपना एडमिन लॉगिन ईमेल (Username) या पासवर्ड सुरक्षित रूप से अपडेट करें।
           </p>
         </div>
 
@@ -381,9 +387,20 @@ export default function AdminSettingsPage() {
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <div>
-            <label className="font-bold text-slate-700">वर्तमान पासवर्ड (Current Password)</label>
+            <label className="font-bold text-slate-700">एडमिन ईमेल (Login Username)</label>
+            <input
+              type="email"
+              required
+              value={adminEmail}
+              onChange={(e) => setAdminEmail(e.target.value)}
+              placeholder="ktventertainment6@gmail.com"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="font-bold text-slate-700">वर्तमान पासवर्ड (Current Password) *</label>
             <input
               type="password"
               required
@@ -394,14 +411,13 @@ export default function AdminSettingsPage() {
             />
           </div>
           <div>
-            <label className="font-bold text-slate-700">नया पासवर्ड (New Password)</label>
+            <label className="font-bold text-slate-700">नया पासवर्ड (वैकल्पिक / Optional)</label>
             <input
               type="password"
-              required
               minLength={8}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="नया पासवर्ड (कम से कम 8 अक्षर)"
+              placeholder="नया पासवर्ड (खाली छोड़ सकते हैं)"
               className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
             />
           </div>
@@ -412,7 +428,7 @@ export default function AdminSettingsPage() {
           disabled={changingPwd}
           className="inline-flex items-center gap-2 rounded-xl bg-[#0B1B3B] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
         >
-          {changingPwd ? "अपडेट हो रहा है..." : "नया पासवर्ड सेव करें"}
+          {changingPwd ? "अपडेट हो रहा है..." : "लॉगिन विवरण सेव करें"}
         </button>
       </form>
 
