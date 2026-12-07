@@ -134,12 +134,16 @@ export default async function ConstituencyOGImage({
     : "सभी 68 विधानसभा क्षेत्र • लाइव ओपिनियन पोल";
   const totalVotes = c?._count.votes ?? 0;
 
+  // Strictly rank by highest votes first (Top 4 candidates with the most votes)
   const rawTop = (c?.candidates ?? [])
     .sort((a, b) => {
+      if (b._count.votes !== a._count.votes) {
+        return b._count.votes - a._count.votes;
+      }
       const aNota = a.slug.startsWith("nota-") || a.party?.shortCode === "NOTA" ? 1 : 0;
       const bNota = b.slug.startsWith("nota-") || b.party?.shortCode === "NOTA" ? 1 : 0;
       if (aNota !== bNota) return aNota - bNota;
-      return b._count.votes - a._count.votes || a.fullName.localeCompare(b.fullName);
+      return a.fullName.localeCompare(b.fullName);
     })
     .slice(0, 4);
 
