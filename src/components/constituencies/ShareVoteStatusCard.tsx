@@ -77,11 +77,12 @@ export function ShareVoteStatusCard({
   const [copiedCaption, setCopiedCaption] = useState(false);
 
   const pageUrl = useMemo(() => {
-    if (typeof window !== "undefined" && window.location.origin) {
-      return `${window.location.origin}/constituency/${constituency.slug}`;
-    }
-    return `https://hpvotemeter.in/constituency/${constituency.slug}`;
-  }, [constituency.slug]);
+    const base =
+      typeof window !== "undefined" && window.location.origin
+        ? `${window.location.origin}/constituency/${constituency.slug}`
+        : `https://hpvotemeter.in/constituency/${constituency.slug}`;
+    return `${base}?v=${totalVotes}`;
+  }, [constituency.slug, totalVotes]);
 
   // Sort candidates by live votes (NOTA last), take top 4 for crisp 1200x630 landscape poster
   const topCandidates = useMemo(() => {
@@ -459,25 +460,23 @@ export function ShareVoteStatusCard({
       return;
     }
 
-    // Desktop / PC: Redirect directly to WhatsApp Web + download HD poster image
-    downloadPoster();
+    // Desktop / PC: Redirect directly to WhatsApp Web (live OG image preview appears automatically!)
     window.open(
       `https://web.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("WhatsApp Web खुल गया है और HD पोस्टर डाउनलोड हो गया है!");
+    showToast("WhatsApp Web खुल गया है — लिंक प्रीव्यू में लाइव वोट पोस्टर अपने आप दिख जाएगा!");
   }
 
   async function handleFacebookShare() {
     await copyCaptionToClipboard();
-    downloadPoster();
     window.open(
       `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(pageUrl)}&quote=${encodeURIComponent(shareCaption)}`,
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("कैप्शन कॉपी और पोस्टर डाउनलोड हो गया — Facebook पर शेयर करें!");
+    showToast("Facebook शेयर खुल गया है — लाइव पोस्टर प्रीव्यू अपने आप आ जाएगा!");
   }
 
   async function handleInstagramShare() {
@@ -494,13 +493,12 @@ export function ShareVoteStatusCard({
 
   async function handleXShare() {
     await copyCaptionToClipboard();
-    downloadPoster();
     window.open(
       `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareCaption)}`,
       "_blank",
       "noopener,noreferrer"
     );
-    showToast("पोस्टर डाउनलोड हो गया और X (Twitter) शेयर खुल गया!");
+    showToast("X (Twitter) शेयर खुल गया है — लाइव पोस्टर प्रीव्यू अपने आप आ जाएगा!");
   }
 
   const isPostVote = variant === "post-vote";

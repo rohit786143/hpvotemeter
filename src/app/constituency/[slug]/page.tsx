@@ -41,9 +41,13 @@ export async function generateMetadata({
   }
 
   const appUrl = getAppUrl();
+  const voteCount = await prisma.vote.count({
+    where: { constituencyId: c.id, isDemo: false },
+  });
   const pageUrl = `${appUrl}/constituency/${c.slug}`;
+  const ogImageUrl = `${appUrl}/constituency/${c.slug}/opengraph-image?v=${voteCount}`;
   const title = `${c.nameHi} विधानसभा Opinion Poll 2027 | Vote Meter`;
-  const description = `${c.nameHi} (${c.name}, सीट #${c.number}, जिला ${c.districtHi}) विधानसभा Opinion Poll 2027 में अपनी राय दर्ज करें, उम्मीदवार प्रोफाइल देखें और लाइव जनमत रुझान जानें।`;
+  const description = `मैंने वोट कर दिया — अब आपकी बारी! ${c.nameHi} (${c.name}, सीट #${c.number}, जिला ${c.districtHi}) में अभी तक ${voteCount} वोट दर्ज हुए हैं। जानिए कौन है आगे और अभी अपनी राय दें!`;
 
   return {
     title: { absolute: title },
@@ -56,11 +60,21 @@ export async function generateMetadata({
       type: "website",
       locale: "hi_IN",
       siteName: "VOTE METER",
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          alt: `${c.nameHi} विधानसभा लाइव वोट स्टेटस 2027`,
+          type: "image/png",
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
+      images: [ogImageUrl],
     },
   };
 }
