@@ -13,24 +13,9 @@ export const size = {
 
 export const contentType = "image/png";
 
-let cachedFontBuffer: ArrayBuffer | null = null;
-
-async function getHindiFont(): Promise<ArrayBuffer | null> {
-  if (cachedFontBuffer) return cachedFontBuffer;
-  try {
-    const fontPath = path.join(process.cwd(), "public", "fonts", "NotoSansDevanagari-Bold.ttf");
-    const buf = await readFile(fontPath);
-    cachedFontBuffer = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-    return cachedFontBuffer;
-  } catch {
-    return null;
-  }
-}
-
 async function loadImageDataUri(urlPath?: string | null): Promise<string | null> {
   if (!urlPath) return null;
   try {
-    // 1. Local file from public/
     let rel = urlPath;
     if (rel.startsWith("/api/uploads/")) {
       rel = `/uploads/${rel.slice("/api/uploads/".length)}`;
@@ -44,7 +29,6 @@ async function loadImageDataUri(urlPath?: string | null): Promise<string | null>
       return `data:${mime};base64,${buf.toString("base64")}`;
     }
 
-    // 2. Remote HTTPS portrait (e.g. Wikimedia MLA photo) with 2.2s timeout
     if (rel.startsWith("https://") || rel.startsWith("http://")) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 2200);
@@ -86,36 +70,32 @@ export default async function ConstituencyOGImage({
 }) {
   const { slug } = await params;
 
-  const [fontData, c] = await Promise.all([
-    getHindiFont(),
-    prisma.constituency.findUnique({
-      where: { slug },
-      include: {
-        candidates: {
-          where: { isPublished: true, isArchived: false },
-          include: {
-            party: {
-              select: { shortCode: true, name: true, nameHi: true, colorHex: true, symbolUrl: true },
-            },
-            _count: { select: { votes: { where: { isDemo: false } } } },
+  const c = await prisma.constituency.findUnique({
+    where: { slug },
+    include: {
+      candidates: {
+        where: { isPublished: true, isArchived: false },
+        include: {
+          party: {
+            select: { shortCode: true, name: true, colorHex: true, symbolUrl: true },
           },
-        },
-        _count: {
-          select: {
-            votes: { where: { isDemo: false } },
-          },
+          _count: { select: { votes: { where: { isDemo: false } } } },
         },
       },
-    }),
-  ]);
+      _count: {
+        select: {
+          votes: { where: { isDemo: false } },
+        },
+      },
+    },
+  });
 
-  const titleHi = c ? `#${c.number} ${c.nameHi} विधानसभा` : "हिमाचल प्रदेश 2027";
-  const subtitleHi = c
-    ? `जिला ${c.districtHi} (${c.district}) • हिमाचल प्रदेश लाइव ओपिनियन पोल`
-    : "सभी 68 विधानसभा क्षेत्र • लाइव ओपिनियन पोल";
+  const titleText = c ? `#${c.number} ${c.name.toUpperCase()} VIDHAN SABHA` : "HIMACHAL PRADESH 2027";
+  const subtitleText = c
+    ? `District ${c.district} • Himachal Pradesh Live Opinion Poll 2027`
+    : "All 68 Assembly Constituencies • Live Opinion Poll 2027";
   const totalVotes = c?._count.votes ?? 0;
 
-  // Sort candidates by live votes (NOTA last), take up to 4
   const rawTop = (c?.candidates ?? [])
     .sort((a, b) => {
       const aNota = a.slug.startsWith("nota-") || a.party?.shortCode === "NOTA" ? 1 : 0;
@@ -137,12 +117,11 @@ export default async function ConstituencyOGImage({
       return {
         id: cand.id,
         isNota,
-        fullName: cand.fullName,
-        fullNameHi: cand.fullNameHi || cand.fullName,
+        fullName: isNota ? "NOTA (None of the Above)" : cand.fullName,
         partyCode: cand.party?.shortCode || "IND",
-        partyNameHi: isNota
-          ? "नोटा (NOTA)"
-          : cand.party?.nameHi || cand.customPartyName || "निर्दलीय",
+        partyName: isNota
+          ? "None of the Above"
+          : cand.party?.name || cand.customPartyName || "Independent",
         color: cand.party?.colorHex || "#2563EB",
         votes,
         pct,
@@ -191,7 +170,6 @@ export default async function ConstituencyOGImage({
             alignItems: "center",
           }}
         >
-          {/* Portrait + Overlapping Party Logo */}
           <div style={{ display: "flex", flexDirection: "row", alignItems: "center", gap: "18px" }}>
             <div style={{ position: "relative", display: "flex" }}>
               {cand.photoData ? (
@@ -257,23 +235,22 @@ export default async function ConstituencyOGImage({
               >
                 #{idx + 1} • {cand.partyCode}
               </span>
-              <span style={{ fontSize: "26px", fontWeight: 900, color: "#0B1B3B", lineHeight: 1.15 }}>
-                {cand.fullNameHi}
+              <span style={{ fontSize: "25px", fontWeight: 900, color: "#0B1B3B", lineHeight: 1.15 }}>
+                {cand.fullName}
               </span>
-              <span style={{ fontSize: "15px", fontWeight: 700, color: "#475569", marginTop: "4px" }}>
-                {cand.partyNameHi}
+              <span style={{ fontSize: "14px", fontWeight: 700, color: "#475569", marginTop: "4px" }}>
+                {cand.partyName}
               </span>
             </div>
           </div>
 
-          {/* Giant Vote Percentage & Count */}
           <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
             <span style={{ fontSize: "42px", fontWeight: 900, color: cand.color, lineHeight: 1 }}>
               {cand.pct}%
             </span>
             <span
               style={{
-                fontSize: "18px",
+                fontSize: "17px",
                 fontWeight: 800,
                 color: "#0F172A",
                 marginTop: "6px",
@@ -282,32 +259,29 @@ export default async function ConstituencyOGImage({
                 borderRadius: "10px",
               }}
             >
-              {cand.votes.toLocaleString("en-IN")} वोट
+              {cand.votes.toLocaleString("en-IN")} Votes
             </span>
           </div>
         </div>
 
-        {/* Sleek Broadcast Progress Bar */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+        <div
+          style={{
+            width: "100%",
+            height: "20px",
+            backgroundColor: "#E2E8F0",
+            borderRadius: "999px",
+            overflow: "hidden",
+            display: "flex",
+          }}
+        >
           <div
             style={{
-              width: "100%",
-              height: "20px",
-              backgroundColor: "#E2E8F0",
+              width: `${Math.max(cand.pct, cand.votes > 0 ? 5 : 0)}%`,
+              height: "100%",
+              backgroundColor: cand.color,
               borderRadius: "999px",
-              overflow: "hidden",
-              display: "flex",
             }}
-          >
-            <div
-              style={{
-                width: `${Math.max(cand.pct, cand.votes > 0 ? 5 : 0)}%`,
-                height: "100%",
-                backgroundColor: cand.color,
-                borderRadius: "999px",
-              }}
-            />
-          </div>
+          />
         </div>
       </div>
     );
@@ -399,10 +373,10 @@ export default async function ConstituencyOGImage({
 
             <div style={{ display: "flex", flexDirection: "column", maxWidth: "285px" }}>
               <span style={{ fontSize: "21px", fontWeight: 900, color: "#0B1B3B", lineHeight: 1.15 }}>
-                #{idx + 1} {cand.fullNameHi}
+                #{idx + 1} {cand.fullName}
               </span>
               <span style={{ fontSize: "14px", fontWeight: 700, color: "#475569", marginTop: "3px" }}>
-                {cand.partyNameHi} ({cand.partyCode})
+                {cand.partyName} ({cand.partyCode})
               </span>
             </div>
           </div>
@@ -412,7 +386,7 @@ export default async function ConstituencyOGImage({
               {cand.pct}%
             </span>
             <span style={{ fontSize: "15px", fontWeight: 800, color: "#0F172A", marginTop: "4px" }}>
-              {cand.votes.toLocaleString("en-IN")} वोट
+              {cand.votes.toLocaleString("en-IN")} Votes
             </span>
           </div>
         </div>
@@ -452,7 +426,7 @@ export default async function ConstituencyOGImage({
           background: "linear-gradient(135deg, #040918 0%, #0B1D44 50%, #153478 100%)",
           padding: "26px 36px",
           color: "#FFFFFF",
-          fontFamily: fontData ? "NotoDevanagari, sans-serif" : "sans-serif",
+          fontFamily: "sans-serif",
           border: "6px solid rgba(251, 191, 36, 0.55)",
         }}
       >
@@ -484,9 +458,9 @@ export default async function ConstituencyOGImage({
               VOTE METER 2027
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <span style={{ fontSize: "27px", fontWeight: 900, lineHeight: 1.15 }}>{titleHi}</span>
+              <span style={{ fontSize: "26px", fontWeight: 900, lineHeight: 1.15 }}>{titleText}</span>
               <span style={{ fontSize: "15px", color: "#93C5FD", fontWeight: 700, marginTop: "2px" }}>
-                {subtitleHi}
+                {subtitleText}
               </span>
             </div>
           </div>
@@ -503,7 +477,7 @@ export default async function ConstituencyOGImage({
               boxShadow: "0 0 20px rgba(220,38,38,0.6)",
             }}
           >
-            ● LIVE • {totalVotes.toLocaleString("en-IN")} वोट
+            LIVE • {totalVotes.toLocaleString("en-IN")} VOTES
           </div>
         </div>
 
@@ -516,15 +490,15 @@ export default async function ConstituencyOGImage({
             justifyContent: "center",
             background: "linear-gradient(90deg, #F97316 0%, #EA580C 50%, #D97706 100%)",
             borderRadius: "16px",
-            padding: "12px 24px",
+            padding: "13px 24px",
             boxShadow: "0 10px 24px rgba(234, 88, 12, 0.4)",
           }}
         >
-          <span style={{ fontSize: "32px", fontWeight: 900, color: "#FFFFFF", lineHeight: 1.15 }}>
-            मैंने वोट कर दिया — अब आपकी बारी!
+          <span style={{ fontSize: "32px", fontWeight: 900, color: "#FFFFFF", lineHeight: 1.15, letterSpacing: "0.5px" }}>
+            MAINE VOTE KAR DIYA — AB AAPKI BAARI!
           </span>
-          <span style={{ fontSize: "16px", fontWeight: 700, color: "#FEF3C7", marginTop: "3px" }}>
-            जानिए {c?.nameHi ?? "आपकी"} विधानसभा में अभी कौन चल रहा है आगे • नीचे दिए लिंक से अभी अपनी राय दें!
+          <span style={{ fontSize: "16px", fontWeight: 700, color: "#FEF3C7", marginTop: "4px" }}>
+            Jaaniye {c?.name ?? "Aapki"} Vidhan Sabha Mein Kaun Hai Aage • Neeche Link Se Abhi Vote Dein!
           </span>
         </div>
 
@@ -558,7 +532,7 @@ export default async function ConstituencyOGImage({
           }}
         >
           <span style={{ fontSize: "16px", color: "#FDE68A", fontWeight: 800 }}>
-            जनता का मूड, जनता की आवाज़! • 100% गुप्त मतदान
+            Janta Ka Mood, Janta Ki Aawaz! • 100% Secret Voting
           </span>
           <span style={{ fontSize: "18px", color: "#60A5FA", fontWeight: 800 }}>
             hpvotemeter.in/constituency/{slug}
@@ -566,20 +540,6 @@ export default async function ConstituencyOGImage({
         </div>
       </div>
     ),
-    {
-      ...size,
-      ...(fontData
-        ? {
-            fonts: [
-              {
-                name: "NotoDevanagari",
-                data: fontData,
-                style: "normal",
-                weight: 700,
-              },
-            ],
-          }
-        : {}),
-    }
+    { ...size }
   );
 }
