@@ -33,6 +33,39 @@ export default function AdminSettingsPage() {
   const [totpMsg, setTotpMsg] = useState<string | null>(null);
   const [resettingVotes, setResettingVotes] = useState(false);
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setChangingPwd(true);
+    setPwdMsg(null);
+    try {
+      const res = await fetch("/api/admin/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "change_password",
+          currentPassword,
+          newPassword,
+        }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setPwdMsg({ type: "success", text: data.message || "पासवर्ड बदल दिया गया है!" });
+        setCurrentPassword("");
+        setNewPassword("");
+      } else {
+        setPwdMsg({ type: "error", text: data.error || "पासवर्ड नहीं बदल सका।" });
+      }
+    } catch {
+      setPwdMsg({ type: "error", text: "नेटवर्क त्रुटि हुई।" });
+    } finally {
+      setChangingPwd(false);
+    }
+  }
 
   async function handleResetAllVotes() {
     const ok = window.confirm(
@@ -321,6 +354,67 @@ export default function AdminSettingsPage() {
           </button>
         )}
       </div>
+
+      {/* Change Admin Password */}
+      <form
+        onSubmit={handleChangePassword}
+        className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-4 text-xs"
+      >
+        <div>
+          <h2 className="text-base font-extrabold text-[#0B1B3B]">
+            एडमिन पासवर्ड बदलें (Change Admin Password)
+          </h2>
+          <p className="mt-0.5 text-slate-500">
+            अपने एडमिन अकाउंट (`admin@votemeter.in`) का नया पासवर्ड सेट करें।
+          </p>
+        </div>
+
+        {pwdMsg && (
+          <div
+            className={`rounded-xl border px-3 py-2 text-xs font-bold ${
+              pwdMsg.type === "success"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-rose-200 bg-rose-50 text-rose-800"
+            }`}
+          >
+            {pwdMsg.text}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label className="font-bold text-slate-700">वर्तमान पासवर्ड (Current Password)</label>
+            <input
+              type="password"
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="वर्तमान पासवर्ड डालें"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+          </div>
+          <div>
+            <label className="font-bold text-slate-700">नया पासवर्ड (New Password)</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="नया पासवर्ड (कम से कम 8 अक्षर)"
+              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={changingPwd}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0B1B3B] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-60 cursor-pointer"
+        >
+          {changingPwd ? "अपडेट हो रहा है..." : "नया पासवर्ड सेव करें"}
+        </button>
+      </form>
 
       {/* Danger Zone: Reset All Votes for Fresh Voting */}
       <div className="rounded-2xl border border-rose-200 bg-rose-50/40 p-6 shadow-sm space-y-3">
