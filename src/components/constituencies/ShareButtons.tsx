@@ -18,10 +18,19 @@ export function ShareButtons({ url, title }: ShareButtonsProps) {
     const isMobile =
       typeof navigator !== "undefined" &&
       /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-    const targetUrl = isMobile
-      ? `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`
-      : `https://web.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-    window.open(targetUrl, "_blank", "noopener,noreferrer");
+    if (isMobile) {
+      window.open(
+        `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`,
+        "_blank",
+        "noopener,noreferrer"
+      );
+    } else {
+      const waWin = window.open(
+        `https://web.whatsapp.com/send?text=${encodeURIComponent(shareText)}`,
+        "hpvotemeter_whatsapp_web"
+      );
+      if (waWin) waWin.focus();
+    }
   }
 
   async function handleCopy() {

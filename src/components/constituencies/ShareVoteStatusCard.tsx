@@ -120,6 +120,7 @@ export function ShareVoteStatusCard({
   }
 
   async function handleWhatsAppShare() {
+    await copyCaptionToClipboard();
     if (isMobileDevice()) {
       window.open(
         `https://api.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
@@ -129,13 +130,15 @@ export function ShareVoteStatusCard({
       return;
     }
 
-    // Desktop / PC: Redirect directly to WhatsApp Web (same live OG poster appears automatically!)
-    window.open(
+    // Desktop / PC: Reuse a single named WhatsApp Web tab instead of opening duplicate tabs every time
+    const waWin = window.open(
       `https://web.whatsapp.com/send?text=${encodeURIComponent(shareCaption)}`,
-      "_blank",
-      "noopener,noreferrer"
+      "hpvotemeter_whatsapp_web"
     );
-    showToast("WhatsApp Web खुल गया है — यही HD पोस्टर लिंक प्रीव्यू में अपने आप दिखेगा!");
+    if (waWin) waWin.focus();
+    showToast(
+      "WhatsApp Web खुल गया है (कैप्शन + लिंक भी कॉपी हो गया — पहले से खुले WhatsApp में सीधे Ctrl+V करके भी भेज सकते हैं)!"
+    );
   }
 
   async function handleFacebookShare() {
