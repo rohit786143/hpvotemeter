@@ -24,21 +24,58 @@ import { PartySymbolIcon } from "@/components/brand/PartySymbolIcon";
 import { PollResultsCharts } from "./PollResultsCharts";
 import { SuggestCandidateModal } from "./SuggestCandidateModal";
 
-function playEvmBeep(durationMs = 450) {
+let sharedAudioCtx: AudioContext | null = null;
+
+function getUnlockedAudioCtx(): AudioContext | null {
   try {
-    if (typeof window === "undefined") return;
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(2400, ctx.currentTime);
-    gain.gain.setValueAtTime(0.18, ctx.currentTime);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + durationMs / 1000);
+    if (typeof window === "undefined") return null;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (!sharedAudioCtx || sharedAudioCtx.state === "closed") {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === "suspended") {
+      sharedAudioCtx.resume().catch(() => {});
+    }
+    return sharedAudioCtx;
+  } catch {
+    return null;
+  }
+}
+
+function playEvmBeep(durationMs = 1100) {
+  try {
+    const ctx = getUnlockedAudioCtx();
+    if (!ctx) return;
+
+    const startNow = () => {
+      const now = ctx.currentTime;
+      const durationSec = durationMs / 1000;
+
+      // Authentic Indian BEL/ECIL EVM piezo buzzer tone (~2400 Hz)
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(2400, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.55, now + 0.015);
+      gain.gain.setValueAtTime(0.55, now + Math.max(0.05, durationSec - 0.04));
+      gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec + 0.02);
+    };
+
+    if (ctx.state === "suspended") {
+      ctx.resume().then(startNow).catch(() => {});
+    } else {
+      startNow();
+    }
   } catch {
     // ignore audio restriction
   }
@@ -176,6 +213,8 @@ export function ConstituencyInteractiveSection({
       setPopupError("कृपया वोट दर्ज करने से पहले सूची से अपनी पंचायत / वार्ड चुनें।");
       return;
     }
+    // Unlock browser AudioContext synchronously inside user click gesture so confirmation beep always plays
+    getUnlockedAudioCtx();
     setPopupError(null);
     setVoting(true);
     setFeedback(null);
@@ -203,7 +242,7 @@ export function ConstituencyInteractiveSection({
         setHasVoted(true);
         setVotedCandidateId(confirmCandidate.id);
         setTotalVotes(data.totalValidVotes);
-        playEvmBeep(650);
+        playEvmBeep(1100);
 
         const countMap = new Map<string, number>();
         for (const item of data.counts as Array<{ candidateId: string; votes: number }>) {
