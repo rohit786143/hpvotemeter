@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Save, ShieldCheck, Loader2, CheckCircle2 } from "lucide-react";
+import { Save, ShieldCheck, Loader2, CheckCircle2, Eye, EyeOff } from "lucide-react";
 
 export default function AdminSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -36,6 +36,8 @@ export default function AdminSettingsPage() {
   const [adminEmail, setAdminEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showCurrentPwd, setShowCurrentPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
   const [pwdMsg, setPwdMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
 
@@ -401,25 +403,43 @@ export default function AdminSettingsPage() {
           </div>
           <div>
             <label className="font-bold text-slate-700">वर्तमान पासवर्ड (Current Password) *</label>
-            <input
-              type="password"
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="वर्तमान पासवर्ड डालें"
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
+            <div className="relative mt-1">
+              <input
+                type={showCurrentPwd ? "text" : "password"}
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                placeholder="वर्तमान पासवर्ड डालें"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-3 pr-9 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowCurrentPwd((p) => !p)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showCurrentPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
           <div>
             <label className="font-bold text-slate-700">नया पासवर्ड (वैकल्पिक / Optional)</label>
-            <input
-              type="password"
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="नया पासवर्ड (खाली छोड़ सकते हैं)"
-              className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm"
-            />
+            <div className="relative mt-1">
+              <input
+                type={showNewPwd ? "text" : "password"}
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="नया पासवर्ड (खाली छोड़ सकते हैं)"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-3 pr-9 text-sm"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPwd((p) => !p)}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showNewPwd ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
           </div>
         </div>
 
